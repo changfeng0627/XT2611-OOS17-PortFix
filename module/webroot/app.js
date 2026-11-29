@@ -1,4 +1,4 @@
-// AVR Port Fix v1.2.1 — KernelSU WebUI (MD3 Expressive + Monet Dynamic Color)
+// AVR Port Fix v1.2.2 — KernelSU WebUI (MD3 Expressive + Monet Dynamic Color)
 const CFG_DIR = '/data/adb/avr_portfix';
 const CFG_PATH = '/data/adb/avr_portfix/config.conf';
 const MOD_DIR = '/data/adb/modules/avr_portfix';

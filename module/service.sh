@@ -34,7 +34,13 @@ if true; then
       com.oplus.ota/.strategy.UpgradeInviteReceiver \
       com.oplus.ota/.service.OTAService \
       com.oplus.ota/.push.OtaPushService \
-      com.oplus.ota/.enterprise.EnterpriseOTAService; do
+      com.oplus.ota/.enterprise.EnterpriseOTAService \
+      com.oplus.ota/com.heytap.usercenter.accountsdk.utils.app.UserCenterOperateReceiver \
+      com.oplus.ota/.backuprestore.OtaBRPluginService \
+      com.oplus.ota/.compatibility.CompatibilityService \
+      com.oplus.ota/com.oplus.drs.core.component.DrsChannelService \
+      com.oplus.ota/com.oplus.drs.core.component.DrsChannelProvider \
+      com.oplus.ota/com.oplus.drs.rom.sdk.comm.provider.StandaloneTrackProvider; do
       pm disable "$comp" >> "$LOG" 2>&1
     done
   fi
@@ -65,6 +71,8 @@ setup_moto_dolby() {
     fi
     pm enable com.dolby.daxservice >> "$LOG" 2>&1
     pm enable com.motorola.dolby.dolbyui >> "$LOG" 2>&1
+    pm disable com.motorola.dolby.dolbyui/.checkin.CheckinSchedulerService >> "$LOG" 2>&1
+    pm disable com.motorola.dolby.dolbyui/.checkin.CheckinDateTimeChangeReceiver >> "$LOG" 2>&1
     dumpsys deviceidle whitelist +com.dolby.daxservice >> "$LOG" 2>&1
     am startservice -n com.dolby.daxservice/.DaxService >> "$LOG" 2>&1
     sleep 1
@@ -107,6 +115,25 @@ fix_standby_power_drain() {
     pm disable com.oplus.audio.effectcenter/.service.AudioxService >> "$LOG" 2>&1
     pm disable-user --user 0 com.oplus.audio.effectcenter >> "$LOG" 2>&1
   fi
+
+  # 停掉每 5 秒崩溃重启并触发 flags_health_check 的 oplusHmbirdBpfManager
+  setprop sys.oplus.hmbird.manager.enable 0 2>/dev/null
+
+  # 关闭高通 IMS 冗余 ADB/QXDM/Debug 日志输出，降低后台 IO 与日志刷屏
+  for p in \
+    persist.ims.disableADBLogs \
+    persist.ims.disableDebugLogs \
+    persist.ims.disableIMSLogs \
+    persist.ims.disableQXDMLogs \
+    persist.vendor.ims.disableADBLogs \
+    persist.vendor.ims.disableDebugLogs \
+    persist.vendor.ims.disableIMSLogs \
+    persist.vendor.ims.disableQXDMLogs; do
+    setprop "$p" 1 2>/dev/null
+  done
+  setprop persist.vendor.ims.loglevel 0 2>/dev/null
+  setprop persist.vendor.ims.rtp.enableqxdm 0 2>/dev/null
+  setprop persist.vendor.ims.vt.enableadb 0 2>/dev/null
 }
 
 MARK="$CFG_DIR/.global144_was_on"
@@ -236,8 +263,11 @@ run_ramext_and_battery_health() {
   while [ "$(getprop sys.boot_completed)" != "1" ] && [ $w -lt 120 ]; do
     sleep 1; w=$((w + 1))
   done
+  # 再次确保 sys.boot_completed 后不与 oplusHmbirdBpfManager.rc 竞态拉起
+  setprop sys.oplus.hmbird.manager.enable 0 2>/dev/null
   # Wait for Oplus nandswap init script to finish so it doesn't race and reset err=1004
   sleep 8
+  setprop sys.oplus.hmbird.manager.enable 0 2>/dev/null
   w=0
   while [ "$(getprop init.svc.init.oplus.nandswap.sh)" = "running" ] && [ $w -lt 30 ]; do
     sleep 1; w=$((w + 1))

@@ -10,20 +10,20 @@
 
 ## 下载文件位置（GitHub Releases）
 
-成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.2.1)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.1)** 页面中：
+成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.2.2)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.2)** 页面中：
 
-1. **[AVR_PortFix-v1.2.1.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.1/AVR_PortFix-v1.2.1.zip)**
+1. **[AVR_PortFix-v1.2.2.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.2/AVR_PortFix-v1.2.2.zip)**
    综合核心修复模块，内置 19 项移植修复（含 8 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
-2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.1/MotCamera5-patched-signed.apk)**
-   补丁版摩托原厂相机（位于本仓库 **Releases → v1.2.1 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
+2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.2/MotCamera5-patched-signed.apk)**
+   补丁版摩托原厂相机（位于本仓库 **Releases → v1.2.2 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
 
 ## 安装步骤
 
 1. **刷入模块**
-   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.2.1.zip` 并重启。
+   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.2.2.zip` 并重启。
    - **WebUI 说明**：KSU / KSU Next / APatch 在模块列表点击「打开」即可进入 MD3 控制台；Magisk 用户默认全功能生效，如需图形化开关可额外安装 KsuWebUI 独立版打开。
 2. **安装补丁相机（恢复多帧算法）**
-   - 前往本仓库 [Releases (v1.2.1)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.1) 下载 `MotCamera5-patched-signed.apk`。
+   - 前往本仓库 [Releases (v1.2.2)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.2) 下载 `MotCamera5-patched-signed.apk`。
    - 如已内置不同签名的摩托相机，先通过 LSPosed 开启核心破解（CorePatch）或卸载原版，再安装 `MotCamera5-patched-signed.apk`，装完重启一次（或在 WebUI 里重新开关一次「摩托相机多帧降噪」）即可生效。
 3. **可选：国行游戏助手增强**
    - 模块已移除欧盟阉割标记 `com.games.euex`；可配合国行版游戏助手与 LuckyTool（LSPosed 勾选游戏助手作用域）解锁更多功能。
@@ -39,7 +39,7 @@
 - **真 2K QHD+ 密度校准 (634 DPI)**：校准 634 物理/默认密度与 5 档缩放，真 2K 下既能用精致小 UI，又让下拉控制中心和锁屏无留白（自定义 DPI 用户可关）。
 
 #### 相机与音频
-- **摩托原厂杜比全景声 (DAX3)**：集成并修补原厂 `daxService` 与杜比全景声应用，直驱底层 `vendor.dolby.dms` 硬件杜比引擎与 6 套扬声器调音；已适配氧OS 原生卡片分组（位于「设置 → 声音与振动 → 音效 → 杜比全景声」）、桌面图标与控制中心快捷开关，无需手动设置 KSU 卸载模块。
+- **摩托原厂杜比全景声 (DAX3)**：集成并修补原厂 `daxService` 与杜比全景声应用，直驱底层 `vendor.dolby.dms` 硬件杜比引擎与 6 套扬声器调音；已适配氧OS 原生卡片分组（位于「设置 → 声音与振动 → 音效 → 杜比全景声」）、桌面图标与控制中心快捷开关，无需手动设置 KSU 卸载模块，并自动屏蔽缺失遥测库导致的凌晨后台崩溃。
 - **摩托相机多帧降噪与离线 ISP 算法**：补齐原厂 `libenginepostproc.moto.so` 与 AIDL 客户端及 SELinux 权限，修复暗光满屏噪点与 `RAW_HDR` 回退。
 - **前摄自动关闭美颜（防预览冻结）**：自动保持前摄美颜关闭，避免 Meishe 渲染失败导致前置预览冻结。
 - **游戏音频去 primary FAST 修复**：修复部分游戏破音或无声（音游追求极限低延迟时可按需关闭测试）。
@@ -53,14 +53,14 @@
 
 ### 二、自动常驻底层修复（8 项，无需开关）
 
-- **待机异常耗电修复**：禁用每 3 秒向摩托 `AudioFlinger` 报错重试的欧加 `AudioxService` 空转服务；USB-C DAC 守护改为无外设零唤醒低功耗模式；持久化原生 cgroup 墓碑冻结。
+- **待机异常耗电修复**：彻底停掉因缺失 `libhmbirdm.so` 每 5 秒无限崩溃重启的 `oplusHmbirdBpfManager`；禁用每 3 秒向摩托 `AudioFlinger` 报错重试的欧加 `AudioxService` 空转服务；USB-C DAC 守护改为无外设零唤醒低功耗模式；关闭高通 IMS 冗余 ADB/QXDM/Debug 日志刷屏；持久化原生 cgroup 墓碑冻结。
 - **电池用量与亮屏/息屏时长统计修复**：在早期启动修正 `/data/oplus`、`/data/oplus/os`、`/data/oplus/os/battery` 的 SELinux 上下文与目录权限，恢复「电池 → 电量使用情况」亮屏/息屏活动时长与应用耗电量排行。
 - **真实电池健康度同步**：读取摩托内核硬件 `state_of_health` 同步到「设置 → 电池健康」页面。
 - **144Hz 极速高刷档位自愈**：内置 144Hz 刷新率与 VRR 配置，设置内直接支持 120 / 144Hz 切换，重启不掉档。
 - **相机扩展 ANR 修复**：跳过缺失的 `sendextcamcmd` 等待，修复微信扫一扫与第三方调用卡死。
 - **Google 智能镜头指向修正**：修正 OEM 相机包名指向 Moto 相机，恢复智能镜头拉起。
 - **国行游戏助手去 EUEX 限制**：移除欧盟阉割标记，保留其他 GMS 与海外特性。
-- **OTA 后台防崩溃**：仅禁用后台自启广播与服务防刷屏崩溃，保留关于本机顶部系统版本卡片。
+- **OTA 后台防崩溃**：补齐禁用所有后台自启广播、服务及遥测 Provider 彻底消除偶发崩溃，保留关于本机顶部系统版本卡片。
 
 ## 仓库结构与自行打包
 
@@ -86,6 +86,11 @@ python scripts/build_zip.py
 
 ## 更新日志
 
+- **v1.2.2**
+  - **彻底停掉每 5 秒崩溃重启的待机杀手 (`oplusHmbirdBpfManager`)**：因摩托内核缺失欧加 `libhmbirdm.so`，原厂服务每 5 秒拉起崩溃并触发 `flags_health_check`，通过 `sys.oplus.hmbird.manager.enable=0` 彻底停止，大幅降低 `failed_freeze` 与休眠延迟打断。
+  - **消除杜比全景声每日凌晨后台崩溃**：禁用 `MotoDolbyDax3` 调用缺失摩托遥测库的 `CheckinSchedulerService` 与 `CheckinDateTimeChangeReceiver`，完全不影响音效与界面。
+  - **补齐根除 `com.oplus.ota` 漏网后台崩溃**：补全禁用 `UserCenterOperateReceiver`、`OtaBRPluginService`、`CompatibilityService` 及 `DrsChannel*`/`StandaloneTrackProvider` 等 6 个后台组件，保留「关于本机」顶部系统版本卡片。
+  - **静默高通 IMS 调试日志刷屏**：关闭 `persist(.vendor).ims` 调试/ADB/QXDM 日志开关并将日志级别设为 0，减少后台 IO 与唤醒。
 - **v1.2.1**
   - **待机异常耗电修复**：自动禁用每 3 秒报错空转的欧加 `AudioxService` 音效服务；重写 USB-C DAC 守护为无外设零 Binder IPC / 零唤醒低功耗模式；持久化原生 cgroup 墓碑冻结。
   - **电池用量与亮屏/息屏时长统计修复**：在 `post-fs-data.sh`（早于 `system_server` 启动）预建 `/data/oplus/os/battery/oplus_battery_stats/` 子目录并执行 `restorecon` 修正 SELinux 标签，解决 `OStatsManager` 无法落盘 `.bin` 导致亮屏时长 0 分钟与耗电量排行为空的问题。
