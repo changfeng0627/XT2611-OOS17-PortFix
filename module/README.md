@@ -10,20 +10,20 @@
 
 ## 下载文件位置（GitHub Releases）
 
-成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.2.2)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.2)** 页面中：
+成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.2.3)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.3)** 页面中：
 
-1. **[AVR_PortFix-v1.2.2.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.2/AVR_PortFix-v1.2.2.zip)**
+1. **[AVR_PortFix-v1.2.3.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.3/AVR_PortFix-v1.2.3.zip)**
    综合核心修复模块，内置 19 项移植修复（含 8 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
-2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.2/MotCamera5-patched-signed.apk)**
-   补丁版摩托原厂相机（位于本仓库 **Releases → v1.2.2 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
+2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.3/MotCamera5-patched-signed.apk)**
+   补丁版摩托原厂相机（位于本仓库 **Releases → v1.2.3 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
 
 ## 安装步骤
 
 1. **刷入模块**
-   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.2.2.zip` 并重启。
+   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.2.3.zip` 并重启。
    - **WebUI 说明**：KSU / KSU Next / APatch 在模块列表点击「打开」即可进入 MD3 控制台；Magisk 用户默认全功能生效，如需图形化开关可额外安装 KsuWebUI 独立版打开。
 2. **安装补丁相机（恢复多帧算法）**
-   - 前往本仓库 [Releases (v1.2.2)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.2) 下载 `MotCamera5-patched-signed.apk`。
+   - 前往本仓库 [Releases (v1.2.3)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.3) 下载 `MotCamera5-patched-signed.apk`。
    - 如已内置不同签名的摩托相机，先通过 LSPosed 开启核心破解（CorePatch）或卸载原版，再安装 `MotCamera5-patched-signed.apk`，装完重启一次（或在 WebUI 里重新开关一次「摩托相机多帧降噪」）即可生效。
 3. **可选：国行游戏助手增强**
    - 模块已移除欧盟阉割标记 `com.games.euex`；可配合国行版游戏助手与 LuckyTool（LSPosed 勾选游戏助手作用域）解锁更多功能。
@@ -86,6 +86,8 @@ python scripts/build_zip.py
 
 ## 更新日志
 
+- **v1.2.3**
+  - **彻底根除杜比全景声快捷开关与凌晨后台崩溃**：直接在 `MotoDolbyDax3.apk` 的 `classes.dex` 层 NOP 移除全部 `Checkin` 调度与上报调用点（替代早先组件禁用方式），控制中心快捷开关与每日零点均零崩溃；同时在 `service.sh` 中新增 `SHA-256` 自动覆盖更新检查与旧组件/任务清理逻辑。
 - **v1.2.2**
   - **彻底停掉每 5 秒崩溃重启的待机杀手 (`oplusHmbirdBpfManager`)**：因摩托内核缺失欧加 `libhmbirdm.so`，原厂服务每 5 秒拉起崩溃并触发 `flags_health_check`，通过 `sys.oplus.hmbird.manager.enable=0` 彻底停止，大幅降低 `failed_freeze` 与休眠延迟打断。
   - **消除杜比全景声每日凌晨后台崩溃**：禁用 `MotoDolbyDax3` 调用缺失摩托遥测库的 `CheckinSchedulerService` 与 `CheckinDateTimeChangeReceiver`，完全不影响音效与界面。

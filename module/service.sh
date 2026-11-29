@@ -66,13 +66,21 @@ setup_moto_dolby() {
     if ! pm path com.dolby.daxservice 2>/dev/null | grep -q "/data/app/"; then
       pm install -r -g "$MODDIR/system/priv-app/daxService/daxService.apk" >> "$LOG" 2>&1
     fi
-    if ! pm path com.motorola.dolby.dolbyui 2>/dev/null | grep -q "/data/app/"; then
-      pm install -r -g "$MODDIR/system/app/MotoDolbyDax3/MotoDolbyDax3.apk" >> "$LOG" 2>&1
+    local UI_APK="$MODDIR/system/app/MotoDolbyDax3/MotoDolbyDax3.apk"
+    local UI_HASH CUR_HASH
+    UI_HASH=$(sha256sum "$UI_APK" 2>/dev/null | awk '{print $1}')
+    CUR_HASH=$(cat "$CFG_DIR/.dolbyui.sha256" 2>/dev/null)
+    if ! pm path com.motorola.dolby.dolbyui 2>/dev/null | grep -q "/data/app/" || [ "$UI_HASH" != "$CUR_HASH" ]; then
+      if pm install -r -g "$UI_APK" >> "$LOG" 2>&1; then
+        [ -n "$UI_HASH" ] && echo "$UI_HASH" > "$CFG_DIR/.dolbyui.sha256"
+      fi
     fi
     pm enable com.dolby.daxservice >> "$LOG" 2>&1
     pm enable com.motorola.dolby.dolbyui >> "$LOG" 2>&1
-    pm disable com.motorola.dolby.dolbyui/.checkin.CheckinSchedulerService >> "$LOG" 2>&1
-    pm disable com.motorola.dolby.dolbyui/.checkin.CheckinDateTimeChangeReceiver >> "$LOG" 2>&1
+    # Checkin 已从 MotoDolbyDax3 DEX 层安全 NOP 移除，恢复组件启用以防快捷开关 tile 调度抛异常并清理旧持久化任务
+    pm enable com.motorola.dolby.dolbyui/.checkin.CheckinSchedulerService >> "$LOG" 2>&1
+    pm enable com.motorola.dolby.dolbyui/.checkin.CheckinDateTimeChangeReceiver >> "$LOG" 2>&1
+    cmd jobscheduler cancel com.motorola.dolby.dolbyui 41512435 >> "$LOG" 2>&1
     dumpsys deviceidle whitelist +com.dolby.daxservice >> "$LOG" 2>&1
     am startservice -n com.dolby.daxservice/.DaxService >> "$LOG" 2>&1
     sleep 1
