@@ -1,0 +1,13 @@
+<permissions>
+    <!-- HuXin@MULTIMEDIA.MEDIASERVER.PLAYER, 2024/05/06, Add for osie and sr feature start -->
+    <feature name="oplus.software.video.sr_support"/>
+    <feature name="oplus.software.video.osie_support"/>
+    <!-- HuXin@MULTIMEDIA.MEDIASERVER.PLAYER, 2024/05/06, Add for osie and sr feature end -->
+    <!-- HuXin@MULTIMEDIA.MEDIASERVER.PLAYER, 2024/05/06, Add for 3rd app Hdr10 feature start -->
+    <feature name="oplus.video.hdr10_support"/>
+    <feature name="oplus.video.hdr10plus_support"/>
+    <!-- HuXin@MULTIMEDIA.MEDIASERVER.PLAYER, 2024/05/06, Add for 3rd app Hdr10 feature end -->
+    <!-- avr_portfix: restore XT2611-1 Dolby Vision & HDR Vivid video features -->
+    <feature name="oplus.video.DolbyVision_support"/>
+    <feature name="oplus.video.hdrvivid_support"/>
+</permissions>

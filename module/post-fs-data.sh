@@ -65,6 +65,14 @@ chmod 0755 /data/oplus /data/oplus/os /data/oplus/os/battery \
 restorecon /data/oplus 2>/dev/null
 restorecon -RF /data/oplus/os 2>/dev/null
 
+# 5) 杜比视界校准配置与 HDR 显示/视频特性修复（XT2611-1 原机 SW_5.0 校准）
+bind_file "$MODDIR/dolby_vision/dolby_vision.cfg" "/system/my_product/etc/dolby_vision.cfg" u:object_r:system_file:s0
+bind_file "$MODDIR/dolby_vision/oplus.product.feature_video_unique.xml" "/system/my_product/etc/permissions/oplus.product.feature_video_unique.xml" u:object_r:system_file:s0
+bind_file "$MODDIR/dolby_vision/oplus.product.display_features.xml" "/system/my_product/etc/permissions/oplus.product.display_features.xml" u:object_r:system_file:s0
+
+# 6) 禁用全景工作台特征（修复小窗/迷你窗切换应用时被强行接管导致的抽搐放大，保留标准手机小窗）
+bind_file "$MODDIR/flexwin_fix/com.oplus.oplus-feature.xml" "/system/my_product/etc/extension/com.oplus.oplus-feature.xml" u:object_r:system_file:s0
+
 # === 用户可调开关 ===
 if [ "$AUDIO_NOFAST_FIX" = "1" ]; then
   bind_file "$MODDIR/audio_policy_configuration_nofast.xml" /vendor/etc/audio_policy_configuration.xml u:object_r:vendor_configs_file:s0
@@ -76,6 +84,8 @@ if [ "$QHD_DPI_FIX" = "1" ] && [ -n "$RP" ]; then
   $RP ro.oplus.density.qhd_default 634 2>/dev/null
   $RP ro.density.screenzoom.qdh "520,560,580,600,634" 2>/dev/null
   $RP ro.density.screenzoom.fdh "380,420,440,476,540" 2>/dev/null
+  $RP ro.oplus.resolution.high "1440,3168" 2>/dev/null
+  $RP ro.oplus.resolution.low "1080,2376" 2>/dev/null
 fi
 
 if [ "$BG_RETENTION_FIX" = "1" ] && [ -n "$RP" ]; then

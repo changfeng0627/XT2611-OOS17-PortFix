@@ -16,6 +16,7 @@ mkdir -p /data/local/tmp "$CFG_DIR" 2>/dev/null
 : "${BAIDU_NLP_FIX:=1}"
 : "${BG_RETENTION_FIX:=1}"
 : "${SIGNAL_5G_FIX:=1}"
+: "${INSTALL_OOS_TWEAKS:=0}"
 
 echo "==== service $(date) ====" >> "$LOG" 2>&1
 
@@ -163,6 +164,7 @@ if [ "$USB_DAC_VOL_FIX" = "1" ]; then
 else
   pkill -f "$MODDIR/usbvol.sh" 2>/dev/null
 fi
+
 
 enforce_front_beauty_off() {
   PREFS=/data/user/0/com.motorola.camera5/shared_prefs/com.motorola.camera_preferences.xml
@@ -380,6 +382,21 @@ fix_5g_signal_thresholds() {
   fi
 }
 
+# 10) 可选一次性安装「AVR OOS 增强」LSPosed 模块（尊重用户后续手动卸载，不强制重装）
+install_oos_tweaks_if_selected() {
+  [ "$INSTALL_OOS_TWEAKS" = "1" ] || return 0
+  local APK="$MODDIR/oos_tweaks/AvrOosTweaks.apk"
+  [ -f "$APK" ] || return 0
+  local MARK="$CFG_DIR/.oos_tweaks.sha256"
+  local HASH CUR
+  HASH=$(sha256sum "$APK" 2>/dev/null | awk '{print $1}')
+  CUR=$(cat "$MARK" 2>/dev/null)
+  [ -n "$HASH" ] && [ "$HASH" = "$CUR" ] && return 0
+  if pm install -r "$APK" >> "$LOG" 2>&1; then
+    [ -n "$HASH" ] && echo "$HASH" > "$MARK"
+  fi
+}
+
 if [ "${1:-}" = "--sync" ]; then
   setup_moto_dolby
   fix_standby_power_drain
@@ -387,6 +404,7 @@ if [ "${1:-}" = "--sync" ]; then
   sync_moto_camera_postproc
   tune_bg_retention
   fix_5g_signal_thresholds
+  install_oos_tweaks_if_selected
   run_ramext_and_battery_health
 else
   setup_moto_dolby &
@@ -395,5 +413,6 @@ else
   sync_moto_camera_postproc &
   tune_bg_retention &
   fix_5g_signal_thresholds &
+  install_oos_tweaks_if_selected &
   run_ramext_and_battery_health &
 fi

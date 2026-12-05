@@ -10,20 +10,20 @@
 
 ## 下载文件位置（GitHub Releases）
 
-成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.2.3)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.3)** 页面中：
+成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.0)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.0)** 页面中：
 
-1. **[AVR_PortFix-v1.2.3.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.3/AVR_PortFix-v1.2.3.zip)**
+1. **[AVR_PortFix-v1.3.0.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.0/AVR_PortFix-v1.3.0.zip)**
    综合核心修复模块，内置 19 项移植修复（含 8 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
-2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.2.3/MotCamera5-patched-signed.apk)**
-   补丁版摩托原厂相机（位于本仓库 **Releases → v1.2.3 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
+2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.0/MotCamera5-patched-signed.apk)**
+   补丁版摩托原厂相机（位于本仓库 **Releases → v1.3.0 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
 
 ## 安装步骤
 
 1. **刷入模块**
-   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.2.3.zip` 并重启。
+   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.3.0.zip` 并重启。
    - **WebUI 说明**：KSU / KSU Next / APatch 在模块列表点击「打开」即可进入 MD3 控制台；Magisk 用户默认全功能生效，如需图形化开关可额外安装 KsuWebUI 独立版打开。
 2. **安装补丁相机（恢复多帧算法）**
-   - 前往本仓库 [Releases (v1.2.3)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.2.3) 下载 `MotCamera5-patched-signed.apk`。
+   - 前往本仓库 [Releases (v1.3.0)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.0) 下载 `MotCamera5-patched-signed.apk`。
    - 如已内置不同签名的摩托相机，先通过 LSPosed 开启核心破解（CorePatch）或卸载原版，再安装 `MotCamera5-patched-signed.apk`，装完重启一次（或在 WebUI 里重新开关一次「摩托相机多帧降噪」）即可生效。
 3. **可选：国行游戏助手增强**
    - 模块已移除欧盟阉割标记 `com.games.euex`；可配合国行版游戏助手与 LuckyTool（LSPosed 勾选游戏助手作用域）解锁更多功能。
@@ -86,6 +86,13 @@ python scripts/build_zip.py
 
 ## 更新日志
 
+- **v1.3.0**
+  - **恢复摩托原厂杜比视界（Dolby Vision）**：提取并挂载 XT2611-1 原厂 `dolby_vision.cfg`（`SW_5.0`）及显示特性配置，恢复系统级杜比视界解码与播放支持。
+  - **修复浮窗/小窗切换应用时疯狂抽搐抖动**：移除氧OS 误启用的平板全景工作站特性（`oplus.software.wms.panorama_work_station`），彻底消除小窗缩放抽搐。
+  - **内置并开源 `AVR OOS 增强`（`AvrOosTweaks v1.0.1`）LSPosed 扩展模块**（源码位于 `lsp_module/`）：
+    - 支持「连接电脑自动弹出 USB 用于」与「锁屏充电显示实际协议及 90W 真实瓦数（三档字号可调）」独立实时开关；
+    - 采用 Material You 莫奈动态取色界面，右上角内置快捷重启系统界面/手机菜单；
+    - 刷入 `avr_portfix` 时通过音量键询问是否安装，日后可作为普通应用随时独立卸载，绝不强制重装。
 - **v1.2.3**
   - **彻底根除杜比全景声快捷开关与凌晨后台崩溃**：直接在 `MotoDolbyDax3.apk` 的 `classes.dex` 层 NOP 移除全部 `Checkin` 调度与上报调用点（替代早先组件禁用方式），控制中心快捷开关与每日零点均零崩溃；同时在 `service.sh` 中新增 `SHA-256` 自动覆盖更新检查与旧组件/任务清理逻辑。
 - **v1.2.2**
