@@ -128,6 +128,9 @@ fix_standby_power_drain() {
   # 停掉每 5 秒崩溃重启并触发 flags_health_check 的 oplusHmbirdBpfManager
   setprop sys.oplus.hmbird.manager.enable 0 2>/dev/null
 
+  # 停掉在国际版主线 ART 上反复反射报错刷屏的 OplusGcSupressionHelper
+  setprop sys.gcsupression.optimize.enable 0 2>/dev/null
+
   # 关闭高通 IMS 冗余 ADB/QXDM/Debug 日志输出，降低后台 IO 与日志刷屏
   for p in \
     persist.ims.disableADBLogs \
