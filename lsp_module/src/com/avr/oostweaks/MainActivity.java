@@ -42,8 +42,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
 
+        boolean lspWorldReadable = false;
         try {
             prefs = getSharedPreferences(PREF_NAME, Context.MODE_WORLD_READABLE);
+            lspWorldReadable = true;
         } catch (SecurityException e) {
             prefs = getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
         }
@@ -135,7 +137,7 @@ public class MainActivity extends Activity {
         tbLp.bottomMargin = dp(18);
         root.addView(topBar, tbLp);
 
-        boolean active = isModuleActivated();
+        boolean active = lspWorldReadable || isModuleActivated();
         int statusBg = active ? (isDark ? 0xFF162D22 : 0xFFE6F6EC) : (isDark ? 0xFF332615 : 0xFFFFF3DF);
         int statusFg = active ? (isDark ? 0xFF6EE7A8 : 0xFF137333) : (isDark ? 0xFFFFC971 : 0xFFB06000);
         LinearLayout statusCard = makeCard(statusBg, 22);
@@ -253,7 +255,7 @@ public class MainActivity extends Activity {
         root.addView(chgCard, cardLp(8, 22));
 
         TextView footer = new TextView(this);
-        footer.setText("v1.0.1 · 仅作用于系统界面 · 不触碰开机底层 · 可随时卸载");
+        footer.setText("v1.0.2 · 仅作用于系统界面 · 不触碰开机底层 · 可随时卸载");
         footer.setTextColor(textSecondary);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         footer.setGravity(Gravity.CENTER);
@@ -333,7 +335,7 @@ public class MainActivity extends Activity {
         sw.setChecked(initVal);
         int[][] states = new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}};
         sw.setThumbTintList(new ColorStateList(states, new int[]{0xFFFFFFFF, isDark ? 0xFFCFD6E4 : 0xFFFFFFFF}));
-        sw.setTrackTintList(new ColorStateList(states, new int[]{accent, isDark ? 0xFF444B58 : 0xFFD0D5DF}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{accent, isDark ? 0xFF4A5262 : 0xFFC5CBD8}));
         sw.setOnCheckedChangeListener((b, isChecked) -> cb.onChanged(isChecked));
         row.addView(sw);
 
