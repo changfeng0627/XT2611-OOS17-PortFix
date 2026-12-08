@@ -73,6 +73,22 @@ bind_file "$MODDIR/dolby_vision/oplus.product.display_features.xml" "/system/my_
 # 6) 禁用全景工作台特征（修复小窗/迷你窗切换应用时被强行接管导致的抽搐放大，保留标准手机小窗）
 bind_file "$MODDIR/flexwin_fix/com.oplus.oplus-feature.xml" "/system/my_product/etc/extension/com.oplus.oplus-feature.xml" u:object_r:system_file:s0
 
+# 7) 系统默认字体软链接自愈（修复 /data/format_unclear/font 缺失导致支付宝小程序/H5 等大片文字空白）
+if [ ! -e /data/format_unclear/font/OplusOSUI-Regular.ttf ] || [ ! -e /data/format_unclear/font/OplusOSUI-Hans-Regular.ttf ]; then
+  mkdir -p /data/format_unclear/font 2>/dev/null
+  chmod 0755 /data/format_unclear /data/format_unclear/font 2>/dev/null
+  ln -sf /system/fonts/SysSans-En-Regular.ttf /data/format_unclear/font/OplusOSUI-Regular.ttf 2>/dev/null
+  ln -sf /system/fonts/SysSans-En-Regular.ttf /data/format_unclear/font/OplusOSUI-Static-Regular.ttf 2>/dev/null
+  ln -sf /system/fonts/SysSans-Hans-Regular.ttf /data/format_unclear/font/OplusOSUI-Hans-Regular.ttf 2>/dev/null
+  ln -sf /system/fonts/SysSans-Hant-Regular.ttf /data/format_unclear/font/OplusOSUI-Hant-Regular.ttf 2>/dev/null
+  if [ -f /system/fonts/NotoSansMyanmar-Regular.otf ]; then
+    ln -sf /system/fonts/NotoSansMyanmar-Regular.otf /data/format_unclear/font/OplusOSUI-Myanmar.ttf 2>/dev/null
+  else
+    ln -sf /system/fonts/Roboto-Regular.ttf /data/format_unclear/font/OplusOSUI-Myanmar.ttf 2>/dev/null
+  fi
+  restorecon -RF /data/format_unclear 2>/dev/null
+fi
+
 # === 用户可调开关 ===
 if [ "$AUDIO_NOFAST_FIX" = "1" ]; then
   bind_file "$MODDIR/audio_policy_configuration_nofast.xml" /vendor/etc/audio_policy_configuration.xml u:object_r:vendor_configs_file:s0

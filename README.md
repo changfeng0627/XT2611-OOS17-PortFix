@@ -10,10 +10,10 @@
 
 ## 下载文件位置（GitHub Releases）
 
-成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.0)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.0)** 页面中：
+成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.1)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.1)** 页面中：
 
-1. **[AVR_PortFix-v1.3.0.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.0/AVR_PortFix-v1.3.0.zip)**
-   综合核心修复模块，内置 19 项移植修复（含 8 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
+1. **[AVR_PortFix-v1.3.1.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.1/AVR_PortFix-v1.3.1.zip)**
+   综合核心修复模块，内置 20 项移植修复（含 9 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
 2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.0/MotCamera5-patched-signed.apk)**
    补丁版摩托原厂相机（位于本仓库 **Releases → v1.3.0 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
 
@@ -86,6 +86,10 @@ python scripts/build_zip.py
 
 ## 更新日志
 
+- **v1.3.1**
+  - **系统默认字体软链接自愈**：在 `post-fs-data.sh` 自动检测并补全 `/data/format_unclear/font/` 下 5 个 `OplusOSUI-*.ttf` 软链接及 `oem_font_data_file` SELinux 上下文，彻底修复因 `/system/fonts/SysFont-*.ttf` 死链导致的支付宝小程序/H5（UC 内核 / BirdNest）大片文字空白问题。
+  - **内置 LSPosed 模块 `AvrOosTweaks` 升级至 v2.0.0（Modern Xposed API 102）**：全面移除即将淘汰的 Legacy Xposed API，改用 `io.github.libxposed:api:102.0.0` + `service:102.0.0`、`META-INF/xposed/` 规范与 `RemotePreferences` 实时同步（支持 `autoHotReload`）。
+  - **减少 ART 日志刷屏**：关闭 OOS 17 主线 ART 上无意义的 `OplusGcSupressionHelper` 日志刷屏。
 - **v1.3.0**
   - **恢复摩托原厂杜比视界（Dolby Vision）**：提取并挂载 XT2611-1 原厂 `dolby_vision.cfg`（`SW_5.0`）及显示特性配置，恢复系统级杜比视界解码与播放支持。
   - **修复浮窗/小窗切换应用时疯狂抽搐抖动**：移除氧OS 误启用的平板全景工作站特性（`oplus.software.wms.panorama_work_station`），彻底消除小窗缩放抽搐。

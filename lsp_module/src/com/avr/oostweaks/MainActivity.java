@@ -3,11 +3,11 @@ package com.avr.oostweaks;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.PorterDuff;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -24,6 +24,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import io.github.libxposed.service.XposedService;
+import io.github.libxposed.service.XposedServiceHelper;
+
 public class MainActivity extends Activity {
     public static final String PREF_NAME = "avr_oos_tweaks";
     public static final String KEY_USB_AUTO_POPUP = "usb_auto_popup";
@@ -31,26 +34,26 @@ public class MainActivity extends Activity {
     public static final String KEY_CHARGE_SIZE = "charge_wattage_size";
 
     private float density;
-    private SharedPreferences prefs;
+    private volatile SharedPreferences prefs;
+    private boolean isDark;
 
-    public static boolean isModuleActivated() {
-        return false;
-    }
+    private LinearLayout statusCard;
+    private TextView statusTitle;
+    private TextView statusDesc;
+    private Switch usbSwitch;
+    private Switch chgSwitch;
+    private LinearLayout sizeContainer;
+    private int[] selectedSize;
+    private Runnable refreshChips;
+    private boolean updatingUi;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
+        prefs = getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
 
-        boolean lspWorldReadable = false;
-        try {
-            prefs = getSharedPreferences(PREF_NAME, Context.MODE_WORLD_READABLE);
-            lspWorldReadable = true;
-        } catch (SecurityException e) {
-            prefs = getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        }
-
-        boolean isDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+        isDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
 
         int bgColor = resolveSysColor(isDark ? "system_neutral1_900" : "system_neutral1_50",
@@ -107,7 +110,7 @@ public class MainActivity extends Activity {
         titleCol.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("XT2611-1 · OxygenOS 17 系统界面扩展");
+        subtitle.setText("XT2611-1 · OxygenOS 17 系统界面扩展 (API 102)");
         subtitle.setTextColor(textSecondary);
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
@@ -137,23 +140,18 @@ public class MainActivity extends Activity {
         tbLp.bottomMargin = dp(18);
         root.addView(topBar, tbLp);
 
-        boolean active = lspWorldReadable || isModuleActivated();
-        int statusBg = active ? (isDark ? 0xFF162D22 : 0xFFE6F6EC) : (isDark ? 0xFF332615 : 0xFFFFF3DF);
-        int statusFg = active ? (isDark ? 0xFF6EE7A8 : 0xFF137333) : (isDark ? 0xFFFFC971 : 0xFFB06000);
-        LinearLayout statusCard = makeCard(statusBg, 22);
+        statusCard = makeCard(isDark ? 0xFF332615 : 0xFFFFF3DF, 22);
         statusCard.setPadding(dp(18), dp(16), dp(18), dp(16));
 
-        TextView statusTitle = new TextView(this);
-        statusTitle.setText(active ? "● 模块已激活" : "○ 等待在 LSPosed 启用");
-        statusTitle.setTextColor(statusFg);
+        statusTitle = new TextView(this);
+        statusTitle.setText("○ 等待在 LSPosed 启用");
+        statusTitle.setTextColor(isDark ? 0xFFFFC971 : 0xFFB06000);
         statusTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         statusTitle.setTypeface(Typeface.defaultFromStyle(Typeface.BOLD));
         statusCard.addView(statusTitle);
 
-        TextView statusDesc = new TextView(this);
-        statusDesc.setText(active
-                ? "作用域仅限「系统界面」，所有开关修改后实时生效，无需重启。"
-                : "请在 LSPosed 管理器中启用本模块并勾选「系统界面」，再重启系统界面即可。");
+        statusDesc = new TextView(this);
+        statusDesc.setText("请在 LSPosed 管理器中启用本模块并勾选「系统界面」，再重启系统界面即可。");
         statusDesc.setTextColor(isDark ? 0xCCFFFFFF : 0xB3000000);
         statusDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         statusDesc.setLineSpacing(dp(2), 1.0f);
@@ -165,31 +163,41 @@ public class MainActivity extends Activity {
 
         root.addView(makeSectionLabel("连接与交互", accent));
         LinearLayout usbCard = makeCard(cardColor, 22);
+        Switch[] usbHolder = new Switch[1];
         usbCard.addView(makeSwitchRow(
                 "连接电脑自动弹出「USB 用于」",
                 "绕过氧OS 海外版区域屏蔽，插入电脑自动弹出文件传输选择框",
                 prefs.getBoolean(KEY_USB_AUTO_POPUP, true),
-                textPrimary, textSecondary, accent, isDark,
-                checked -> prefs.edit().putBoolean(KEY_USB_AUTO_POPUP, checked).apply()
+                textPrimary, textSecondary, accent, isDark, usbHolder,
+                checked -> {
+                    if (!updatingUi && prefs != null) {
+                        prefs.edit().putBoolean(KEY_USB_AUTO_POPUP, checked).apply();
+                    }
+                }
         ));
+        usbSwitch = usbHolder[0];
         root.addView(usbCard, cardLp(8, 18));
 
         root.addView(makeSectionLabel("锁屏充电动画", accent));
         LinearLayout chgCard = makeCard(cardColor, 22);
-        final LinearLayout sizeContainer = new LinearLayout(this);
+        sizeContainer = new LinearLayout(this);
         sizeContainer.setOrientation(LinearLayout.VERTICAL);
 
         boolean chgOn = prefs.getBoolean(KEY_CHARGE_WATTAGE, true);
+        Switch[] chgHolder = new Switch[1];
         chgCard.addView(makeSwitchRow(
                 "显示实际充电协议与功率",
                 "对标 XT2611-1 最高 90W 有线快充，自动识别 TurboPower / PPS / PD",
                 chgOn,
-                textPrimary, textSecondary, accent, isDark,
+                textPrimary, textSecondary, accent, isDark, chgHolder,
                 checked -> {
-                    prefs.edit().putBoolean(KEY_CHARGE_WATTAGE, checked).apply();
+                    if (!updatingUi && prefs != null) {
+                        prefs.edit().putBoolean(KEY_CHARGE_WATTAGE, checked).apply();
+                    }
                     sizeContainer.setAlpha(checked ? 1.0f : 0.45f);
                 }
         ));
+        chgSwitch = chgHolder[0];
 
         View div = new View(this);
         div.setBackgroundColor(dividerColor);
@@ -215,11 +223,11 @@ public class MainActivity extends Activity {
 
         final String[] labels = new String[]{"标准", "偏大（推荐）", "大号"};
         final TextView[] chips = new TextView[3];
-        final int[] selected = new int[]{prefs.getInt(KEY_CHARGE_SIZE, 1)};
+        selectedSize = new int[]{prefs.getInt(KEY_CHARGE_SIZE, 1)};
 
-        Runnable refreshChips = () -> {
+        refreshChips = () -> {
             for (int i = 0; i < 3; i++) {
-                boolean isSel = (i == selected[0]);
+                boolean isSel = (i == selectedSize[0]);
                 GradientDrawable bg = new GradientDrawable();
                 bg.setCornerRadius(dp(14));
                 bg.setColor(isSel ? accentContainer : (isDark ? 0xFF282C35 : 0xFFF0F2F7));
@@ -240,8 +248,10 @@ public class MainActivity extends Activity {
             chip.setClickable(true);
             chip.setFocusable(true);
             chip.setOnClickListener(v -> {
-                selected[0] = idx;
-                prefs.edit().putInt(KEY_CHARGE_SIZE, idx).apply();
+                selectedSize[0] = idx;
+                if (prefs != null) {
+                    prefs.edit().putInt(KEY_CHARGE_SIZE, idx).apply();
+                }
                 refreshChips.run();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -255,7 +265,7 @@ public class MainActivity extends Activity {
         root.addView(chgCard, cardLp(8, 22));
 
         TextView footer = new TextView(this);
-        footer.setText("v1.0.2 · 仅作用于系统界面 · 不触碰开机底层 · 可随时卸载");
+        footer.setText("v2.0.0 · Modern Xposed API 102 · 仅作用于系统界面");
         footer.setTextColor(textSecondary);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         footer.setGravity(Gravity.CENTER);
@@ -265,6 +275,62 @@ public class MainActivity extends Activity {
         scroll.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(scroll);
+
+        try {
+            XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
+                @Override
+                public void onServiceBind(XposedService service) {
+                    SharedPreferences remote = null;
+                    try {
+                        remote = service.getRemotePreferences(PREF_NAME);
+                    } catch (Throwable ignored) {}
+                    final SharedPreferences rp = remote;
+                    final String fwInfo = service.getFrameworkName() + " " + service.getFrameworkVersion()
+                            + " (API " + service.getApiVersion() + ")";
+                    runOnUiThread(() -> {
+                        if (rp != null) prefs = rp;
+                        applyActiveState(true, fwInfo);
+                        syncUiFromPrefs();
+                    });
+                }
+
+                @Override
+                public void onServiceDied(XposedService service) {
+                    runOnUiThread(() -> applyActiveState(false, null));
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private void applyActiveState(boolean active, String fwInfo) {
+        int statusBg = active ? (isDark ? 0xFF162D22 : 0xFFE6F6EC) : (isDark ? 0xFF332615 : 0xFFFFF3DF);
+        int statusFg = active ? (isDark ? 0xFF6EE7A8 : 0xFF137333) : (isDark ? 0xFFFFC971 : 0xFFB06000);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(statusBg);
+        bg.setCornerRadius(dp(22));
+        statusCard.setBackground(bg);
+        statusTitle.setText(active ? "● 模块已激活（API 102）" : "○ 等待在 LSPosed 启用");
+        statusTitle.setTextColor(statusFg);
+        statusDesc.setText(active
+                ? "已连接 " + fwInfo + "，配置通过 RemotePreferences 实时同步，无需重启。"
+                : "请在 LSPosed 管理器中启用本模块并勾选「系统界面」，再重启系统界面即可。");
+    }
+
+    private void syncUiFromPrefs() {
+        if (prefs == null) return;
+        updatingUi = true;
+        try {
+            if (usbSwitch != null) usbSwitch.setChecked(prefs.getBoolean(KEY_USB_AUTO_POPUP, true));
+            boolean chgOn = prefs.getBoolean(KEY_CHARGE_WATTAGE, true);
+            if (chgSwitch != null) chgSwitch.setChecked(chgOn);
+            if (sizeContainer != null) sizeContainer.setAlpha(chgOn ? 1.0f : 0.45f);
+            if (selectedSize != null && refreshChips != null) {
+                selectedSize[0] = prefs.getInt(KEY_CHARGE_SIZE, 1);
+                refreshChips.run();
+            }
+        } finally {
+            updatingUi = false;
+        }
     }
 
     interface BoolCallback { void onChanged(boolean value); }
@@ -299,7 +365,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout makeSwitchRow(String titleText, String descText, boolean initVal,
                                        int textPrimary, int textSecondary, int accent, boolean isDark,
-                                       BoolCallback cb) {
+                                       Switch[] outSwitch, BoolCallback cb) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -338,6 +404,7 @@ public class MainActivity extends Activity {
         sw.setTrackTintList(new ColorStateList(states, new int[]{accent, isDark ? 0xFF4A5262 : 0xFFC5CBD8}));
         sw.setOnCheckedChangeListener((b, isChecked) -> cb.onChanged(isChecked));
         row.addView(sw);
+        if (outSwitch != null && outSwitch.length > 0) outSwitch[0] = sw;
 
         row.setOnClickListener(v -> sw.setChecked(!sw.isChecked()));
         return row;
@@ -403,10 +470,12 @@ public class MainActivity extends Activity {
                 Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
                 int rc = p.waitFor();
                 if (rc != 0) {
-                    runOnUiThread(() -> Toast.makeText(this, "执行失败，请检查 Root 授权", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "需要 Root 权限（请在 KernelSU/Magisk 中授予）", Toast.LENGTH_SHORT).show());
                 }
             } catch (Throwable t) {
-                runOnUiThread(() -> Toast.makeText(this, "无法获取 Root 权限", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "执行失败，请授予 Root 权限", Toast.LENGTH_SHORT).show());
             }
         }).start();
     }

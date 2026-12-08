@@ -3,8 +3,10 @@ package com.avr.oostweaks;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.BatteryManager;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -15,20 +17,19 @@ import android.widget.TextView;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XC_MethodReplacement;
-import de.robv.android.xposed.XSharedPreferences;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import io.github.libxposed.api.XposedModule;
 
-public class OosTweaksHook implements IXposedHookLoadPackage {
-    private static final String TAG = "[AvrOosTweaks] ";
-    private static final String SELF_PKG = "com.avr.oostweaks";
+public class OosTweaksHook extends XposedModule {
+    private static final String LOG_TAG = "AvrOosTweaks";
     private static final String TECH_TV_TAG = "avr_actual_charge_tech_tv";
-    private static XSharedPreferences sPrefs;
+    private volatile SharedPreferences mPrefs;
+
+    public OosTweaksHook() {
+        super();
+    }
 
     static final class ChargeData {
         final int watt;
@@ -39,179 +40,262 @@ public class OosTweaksHook implements IXposedHookLoadPackage {
         }
     }
 
-    private static XSharedPreferences prefs() {
-        if (sPrefs == null) {
-            sPrefs = new XSharedPreferences(SELF_PKG, MainActivity.PREF_NAME);
+    private SharedPreferences prefs() {
+        SharedPreferences p = mPrefs;
+        if (p == null) {
+            try {
+                p = getRemotePreferences(MainActivity.PREF_NAME);
+                mPrefs = p;
+            } catch (Throwable ignored) {}
         }
-        sPrefs.reload();
-        return sPrefs;
+        return p;
     }
 
-    private static boolean isUsbAutoPopupEnabled() {
-        try { return prefs().getBoolean(MainActivity.KEY_USB_AUTO_POPUP, true); }
-        catch (Throwable t) { return true; }
+    private boolean isUsbAutoPopupEnabled() {
+        try {
+            SharedPreferences p = prefs();
+            return p == null || p.getBoolean(MainActivity.KEY_USB_AUTO_POPUP, true);
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
-    private static boolean isChargeWattageEnabled() {
-        try { return prefs().getBoolean(MainActivity.KEY_CHARGE_WATTAGE, true); }
-        catch (Throwable t) { return true; }
+    private boolean isChargeWattageEnabled() {
+        try {
+            SharedPreferences p = prefs();
+            return p == null || p.getBoolean(MainActivity.KEY_CHARGE_WATTAGE, true);
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
-    private static int getChargeSizeMode() {
-        try { return prefs().getInt(MainActivity.KEY_CHARGE_SIZE, 1); }
-        catch (Throwable t) { return 1; }
+    private int getChargeSizeMode() {
+        try {
+            SharedPreferences p = prefs();
+            return p != null ? p.getInt(MainActivity.KEY_CHARGE_SIZE, 1) : 1;
+        } catch (Throwable t) {
+            return 1;
+        }
     }
 
     @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (SELF_PKG.equals(lpparam.packageName)) {
-            try {
-                XposedHelpers.findAndHookMethod(
-                        "com.avr.oostweaks.MainActivity", lpparam.classLoader,
-                        "isModuleActivated", XC_MethodReplacement.returnConstant(Boolean.TRUE));
-            } catch (Throwable ignored) {}
-            return;
-        }
-
-        if (!"com.android.systemui".equals(lpparam.packageName)) return;
-
-        ClassLoader cl = lpparam.classLoader;
+    public void onPackageReady(PackageReadyParam param) {
+        if (!"com.android.systemui".equals(param.getPackageName())) return;
+        ClassLoader cl = param.getClassLoader();
         hookChargeViews(cl);
         hookUsbAutoDialog(cl);
-        XposedBridge.log(TAG + "v1.0.0 Loaded in SystemUI (live prefs enabled)");
+        log(Log.INFO, LOG_TAG, "v2.0.0 (API 102) Loaded in SystemUI");
     }
 
     private void hookUsbAutoDialog(ClassLoader cl) {
-        String usbSvc = "com.oplus.systemui.usb.UsbService";
-        if (XposedHelpers.findClassIfExists(usbSvc, cl) == null) return;
+        Class<?> usbCls = findClass(cl, "com.oplus.systemui.usb.UsbService");
+        if (usbCls == null) return;
+        Method m = findMethod(usbCls, "showUsbDialog", boolean.class);
+        if (m == null) return;
         try {
-            XposedHelpers.findAndHookMethod(usbSvc, cl, "showUsbDialog", boolean.class, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    if (!isUsbAutoPopupEnabled()) return;
+            hook(m).intercept(chain -> {
+                if (isUsbAutoPopupEnabled()) {
                     try {
-                        boolean forceShow = Boolean.TRUE.equals(param.args[0]);
-                        if (!forceShow) {
-                            boolean hasShow = false;
-                            try {
-                                hasShow = XposedHelpers.getBooleanField(param.thisObject, "mHasShow");
-                            } catch (Throwable ignored) {}
-                            if (!hasShow) {
-                                param.args[0] = Boolean.TRUE;
-                            }
+                        boolean forceShow = Boolean.TRUE.equals(chain.getArg(0));
+                        if (!forceShow && !getBooleanField(chain.getThisObject(), "mHasShow")) {
+                            return chain.proceed(new Object[]{Boolean.TRUE});
                         }
                     } catch (Throwable t) {
-                        XposedBridge.log(TAG + "usb dialog hook error: " + t);
+                        log(Log.WARN, LOG_TAG, "usb dialog hook error", t);
                     }
                 }
+                return chain.proceed();
             });
         } catch (Throwable t) {
-            XposedBridge.log(TAG + "hook UsbService.showUsbDialog failed: " + t);
+            log(Log.WARN, LOG_TAG, "hook UsbService.showUsbDialog failed", t);
         }
     }
 
     private void hookChargeViews(ClassLoader cl) {
-        Class<?> infoCls = XposedHelpers.findClassIfExists("com.oplus.charge.model.OplusChargeInfo", cl);
+        Class<?> infoCls = findClass(cl, "com.oplus.charge.model.OplusChargeInfo");
         if (infoCls == null) return;
         hookChargeView(cl, "com.oplus.charge.view.ChargeLevelAndLogoView", infoCls, true);
         hookChargeView(cl, "com.oplus.charge.view.FrameChargeLevelAndLogoView", infoCls, false);
     }
 
     private void hookChargeView(ClassLoader cl, String viewClass, Class<?> infoCls, boolean isWaterWaveView) {
-        if (XposedHelpers.findClassIfExists(viewClass, cl) == null) return;
+        Class<?> vCls = findClass(cl, viewClass);
+        if (vCls == null) return;
+        Method m = findMethod(vCls, "updateChargeAnim", infoCls);
+        if (m == null) return;
         try {
-            XposedHelpers.findAndHookMethod(viewClass, cl, "updateChargeAnim", infoCls, new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    if (!isChargeWattageEnabled()) return;
+            hook(m).intercept(chain -> {
+                Object self = chain.getThisObject();
+                Object info = chain.getArg(0);
+
+                if (isChargeWattageEnabled()) {
                     try {
-                        Context ctx = (Context) XposedHelpers.callMethod(param.thisObject, "getContext");
-                        Object info = param.args[0];
-                        if (ctx == null || info == null) return;
-                        ChargeData cd = computeWiredChargeData(ctx);
-                        if (cd.watt > 0) {
-                            String curW = (String) XposedHelpers.callMethod(info, "getChargeWattage");
-                            if (parseIntSafe(curW, -1) <= 0) {
-                                XposedHelpers.callMethod(info, "setChargeWattage", String.valueOf(cd.watt));
-                                XposedHelpers.callMethod(info, "setChargeWattageOrigin", cd.watt);
-                                XposedHelpers.callMethod(info, "setChargerTechnology", computeTech(cd.watt));
-                            }
-                        }
-                    } catch (Throwable t) {
-                        XposedBridge.log(TAG + "charge before error: " + t);
-                    }
-                }
-            });
-
-            XposedHelpers.findAndHookMethod(viewClass, cl, "updateChargeAnim", infoCls, new XC_MethodHook(XC_MethodHook.PRIORITY_LOWEST) {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        Context ctx = (Context) XposedHelpers.callMethod(param.thisObject, "getContext");
-                        if (ctx == null) return;
-                        boolean enabled = isChargeWattageEnabled();
-                        float density = ctx.getResources().getDisplayMetrics().density;
-
-                        if (!enabled) {
-                            hideInjectedTechView(param.thisObject);
-                            return;
-                        }
-
-                        ChargeData cd = computeWiredChargeData(ctx);
-                        int sizeMode = getChargeSizeMode();
-                        float wattSp = (sizeMode == 0) ? 13.0f : (sizeMode == 2 ? 18.0f : 15.5f);
-                        float techSp = (sizeMode == 0) ? 13.0f : (sizeMode == 2 ? 17.0f : 15.0f);
-                        float minWdp = (sizeMode == 0) ? 58f : (sizeMode == 2 ? 78f : 68f);
-                        float minHdp = (sizeMode == 0) ? 20f : (sizeMode == 2 ? 26f : 23f);
-
-                        Object tvObj = XposedHelpers.getObjectField(param.thisObject, "chargeWattage");
-                        if (tvObj instanceof TextView) {
-                            TextView tv = (TextView) tvObj;
+                        Context ctx = (Context) callMethod(self, "getContext");
+                        if (ctx != null && info != null) {
+                            ChargeData cd = computeWiredChargeData(ctx);
                             if (cd.watt > 0) {
-                                tv.setText(cd.watt + "W");
-                                if (isWaterWaveView) {
-                                    tv.setTextColor(0xFF000000);
-                                    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, wattSp);
-                                    tv.setTypeface(Typeface.defaultFromStyle(Typeface.BOLD));
-                                    tv.setGravity(Gravity.CENTER);
-                                    tv.setIncludeFontPadding(false);
-                                    int padH = Math.round(13f * density);
-                                    int padV = Math.round(3f * density);
-                                    tv.setPadding(padH, padV, padH, padV);
-                                    tv.setMinWidth(Math.round(minWdp * density));
-                                    tv.setMinHeight(Math.round(minHdp * density));
-                                    ViewGroup.LayoutParams lp = tv.getLayoutParams();
-                                    if (lp != null) {
-                                        lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-                                        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                                        if (lp instanceof LinearLayout.LayoutParams) {
-                                            ((LinearLayout.LayoutParams) lp).topMargin = Math.round(3f * density);
-                                        }
-                                        tv.setLayoutParams(lp);
-                                    }
+                                String curW = (String) callMethod(info, "getChargeWattage");
+                                if (parseIntSafe(curW, -1) <= 0) {
+                                    callMethodWithTypes(info, "setChargeWattage", new Class<?>[]{String.class}, String.valueOf(cd.watt));
+                                    callMethodWithTypes(info, "setChargeWattageOrigin", new Class<?>[]{int.class}, cd.watt);
+                                    callMethodWithTypes(info, "setChargerTechnology", new Class<?>[]{int.class}, computeTech(cd.watt));
                                 }
-                                tv.setVisibility(View.VISIBLE);
-                            } else {
-                                tv.setVisibility(View.GONE);
                             }
                         }
-
-                        if (isWaterWaveView) {
-                            updateActualProtocolView(param.thisObject, ctx, cd, density, techSp);
-                        }
                     } catch (Throwable t) {
-                        XposedBridge.log(TAG + "charge after error: " + t);
+                        log(Log.WARN, LOG_TAG, "charge before error", t);
                     }
                 }
+
+                Object ret = chain.proceed();
+
+                try {
+                    Context ctx = (Context) callMethod(self, "getContext");
+                    if (ctx == null) return ret;
+                    boolean enabled = isChargeWattageEnabled();
+                    float density = ctx.getResources().getDisplayMetrics().density;
+
+                    if (!enabled) {
+                        hideInjectedTechView(self);
+                        return ret;
+                    }
+
+                    ChargeData cd = computeWiredChargeData(ctx);
+                    int sizeMode = getChargeSizeMode();
+                    float wattSp = (sizeMode == 0) ? 13.0f : (sizeMode == 2 ? 18.0f : 15.5f);
+                    float techSp = (sizeMode == 0) ? 13.0f : (sizeMode == 2 ? 17.0f : 15.0f);
+                    float minWdp = (sizeMode == 0) ? 58f : (sizeMode == 2 ? 78f : 68f);
+                    float minHdp = (sizeMode == 0) ? 20f : (sizeMode == 2 ? 26f : 23f);
+
+                    Object tvObj = getObjectField(self, "chargeWattage");
+                    if (tvObj instanceof TextView) {
+                        TextView tv = (TextView) tvObj;
+                        if (cd.watt > 0) {
+                            tv.setText(cd.watt + "W");
+                            if (isWaterWaveView) {
+                                tv.setTextColor(0xFF000000);
+                                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, wattSp);
+                                tv.setTypeface(Typeface.defaultFromStyle(Typeface.BOLD));
+                                tv.setGravity(Gravity.CENTER);
+                                tv.setIncludeFontPadding(false);
+                                int padH = Math.round(13f * density);
+                                int padV = Math.round(3f * density);
+                                tv.setPadding(padH, padV, padH, padV);
+                                tv.setMinWidth(Math.round(minWdp * density));
+                                tv.setMinHeight(Math.round(minHdp * density));
+                                ViewGroup.LayoutParams lp = tv.getLayoutParams();
+                                if (lp != null) {
+                                    lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                                    lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                                    if (lp instanceof LinearLayout.LayoutParams) {
+                                        ((LinearLayout.LayoutParams) lp).topMargin = Math.round(3f * density);
+                                    }
+                                    tv.setLayoutParams(lp);
+                                }
+                            }
+                            tv.setVisibility(View.VISIBLE);
+                        } else {
+                            tv.setVisibility(View.GONE);
+                        }
+                    }
+
+                    if (isWaterWaveView) {
+                        updateActualProtocolView(self, ctx, cd, density, techSp);
+                    }
+                } catch (Throwable t) {
+                    log(Log.WARN, LOG_TAG, "charge after error", t);
+                }
+
+                return ret;
             });
         } catch (Throwable t) {
-            XposedBridge.log(TAG + "hook failed for " + viewClass + ": " + t);
+            log(Log.WARN, LOG_TAG, "hook failed for " + viewClass, t);
+        }
+    }
+
+    private static Class<?> findClass(ClassLoader cl, String name) {
+        try {
+            return Class.forName(name, false, cl);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Method findMethod(Class<?> cls, String name, Class<?>... params) {
+        Class<?> c = cls;
+        while (c != null) {
+            try {
+                Method m = c.getDeclaredMethod(name, params);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException e) {
+                c = c.getSuperclass();
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Field findField(Class<?> cls, String name) {
+        Class<?> c = cls;
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException e) {
+                c = c.getSuperclass();
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Object getObjectField(Object obj, String name) {
+        if (obj == null) return null;
+        try {
+            Field f = findField(obj.getClass(), name);
+            return f != null ? f.get(obj) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static boolean getBooleanField(Object obj, String name) {
+        if (obj == null) return false;
+        try {
+            Field f = findField(obj.getClass(), name);
+            return f != null && f.getBoolean(obj);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static Object callMethod(Object obj, String name) {
+        if (obj == null) return null;
+        try {
+            Method m = findMethod(obj.getClass(), name);
+            return m != null ? m.invoke(obj) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Object callMethodWithTypes(Object obj, String name, Class<?>[] types, Object... args) {
+        if (obj == null) return null;
+        try {
+            Method m = findMethod(obj.getClass(), name, types);
+            return m != null ? m.invoke(obj, args) : null;
+        } catch (Throwable t) {
+            return null;
         }
     }
 
     private static void hideInjectedTechView(Object viewObj) {
         try {
-            Object techLayObj = XposedHelpers.getObjectField(viewObj, "techWattageLayout");
+            Object techLayObj = getObjectField(viewObj, "techWattageLayout");
             if (techLayObj instanceof LinearLayout) {
                 View existing = ((LinearLayout) techLayObj).findViewWithTag(TECH_TV_TAG);
                 if (existing != null) existing.setVisibility(View.GONE);
@@ -222,7 +306,7 @@ public class OosTweaksHook implements IXposedHookLoadPackage {
     private static void updateActualProtocolView(Object viewObj, Context ctx, ChargeData cd, float density, float techSp) {
         for (String field : new String[]{"iconTechWattageLayout", "iconTechWattageSubLayout"}) {
             try {
-                Object lay = XposedHelpers.getObjectField(viewObj, field);
+                Object lay = getObjectField(viewObj, field);
                 if (lay instanceof View) {
                     View v = (View) lay;
                     ViewGroup.LayoutParams lp = v.getLayoutParams();
@@ -235,11 +319,11 @@ public class OosTweaksHook implements IXposedHookLoadPackage {
         }
 
         try {
-            Object logoObj = XposedHelpers.getObjectField(viewObj, "chargeTechLogo");
+            Object logoObj = getObjectField(viewObj, "chargeTechLogo");
             if (logoObj instanceof ImageView) ((ImageView) logoObj).setVisibility(View.GONE);
         } catch (Throwable ignored) {}
 
-        Object techLayObj = XposedHelpers.getObjectField(viewObj, "techWattageLayout");
+        Object techLayObj = getObjectField(viewObj, "techWattageLayout");
         if (!(techLayObj instanceof LinearLayout)) return;
         LinearLayout techLay = (LinearLayout) techLayObj;
 
