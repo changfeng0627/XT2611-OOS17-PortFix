@@ -26,6 +26,11 @@ public class OosTweaksHook extends XposedModule {
     private static final String LOG_TAG = "AvrOosTweaks";
     private static final String TECH_TV_TAG = "avr_actual_charge_tech_tv";
     private volatile SharedPreferences mPrefs;
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (p, key) -> {
+        if (key == null || MainActivity.KEY_MINI_FIX.equals(key))
+            android.util.Log.i("AvrFlexFix", "Mini preference changed: " + p.getBoolean(MainActivity.KEY_MINI_FIX, true));
+    };
+    private ClassLoader uiClassLoader;
 
     public OosTweaksHook() {
         super();
@@ -45,6 +50,9 @@ public class OosTweaksHook extends XposedModule {
         if (p == null) {
             try {
                 p = getRemotePreferences(MainActivity.PREF_NAME);
+                p.registerOnSharedPreferenceChangeListener(prefsListener);
+                android.util.Log.i("AvrFlexFix", "Preferences connected: " + p.getClass().getName()
+                        + " mini=" + p.getBoolean(MainActivity.KEY_MINI_FIX, true));
                 mPrefs = p;
             } catch (Throwable ignored) {}
         }
@@ -82,9 +90,31 @@ public class OosTweaksHook extends XposedModule {
     public void onPackageReady(PackageReadyParam param) {
         if (!"com.android.systemui".equals(param.getPackageName())) return;
         ClassLoader cl = param.getClassLoader();
+        uiClassLoader = cl;
+        hookStableMiniWindowFix(cl);
         hookChargeViews(cl);
         hookUsbAutoDialog(cl);
-        log(Log.INFO, LOG_TAG, "v2.0.0 (API 102) Loaded in SystemUI");
+        log(Log.INFO, LOG_TAG, "v2.1.0 (API 102) Loaded in SystemUI");
+    }
+
+    @Override
+    public boolean onHotReloading(HotReloadingParam param) {
+        SharedPreferences p = mPrefs;
+        if (p != null) p.unregisterOnSharedPreferenceChangeListener(prefsListener);
+        param.setSavedInstanceState(uiClassLoader);
+        return true;
+    }
+
+    @Override
+    public void onHotReloaded(HotReloadedParam param) {
+        super.onHotReloaded(param);
+        Object saved=param.getSavedInstanceState();
+        if(!(saved instanceof ClassLoader))return;
+        ClassLoader cl=(ClassLoader)saved;uiClassLoader=cl;
+        hookStableMiniWindowFix(cl);
+        hookChargeViews(cl);
+        hookUsbAutoDialog(cl);
+        android.util.Log.i("AvrFlexFix", "v2.1.0 hot reload completed");
     }
 
     private void hookUsbAutoDialog(ClassLoader cl) {
@@ -430,4 +460,102 @@ public class OosTweaksHook extends XposedModule {
         if (watt >= 18) return 2;
         return 0;
     }
+    private final java.util.concurrent.atomic.AtomicInteger miniFixLogs = new java.util.concurrent.atomic.AtomicInteger();
+
+    private Object miniCall(Object target,String name,Object... args) {
+        if(target==null)return null;
+        for(Class<?> c=target.getClass();c!=null;c=c.getSuperclass())
+            for(Method m:c.getDeclaredMethods()) {
+                if(!name.equals(m.getName())||m.getParameterCount()!=args.length)continue;
+                try{m.setAccessible(true);return m.invoke(target,args);}catch(Throwable ignored){}
+            }
+        return null;
+    }
+
+    private boolean miniFixEnabled() {
+        try {SharedPreferences p=prefs();return p==null||p.getBoolean(MainActivity.KEY_MINI_FIX,true);}
+        catch(Throwable t){return true;}
+    }
+
+    private void hookStableMiniWindowFix(ClassLoader cl) {
+        try {
+            Class<?> props=Class.forName("android.os.SystemProperties");
+            String build=(String)props.getMethod("get",String.class).invoke(null,"ro.build.display.id");
+            if(build==null||!build.contains("17.0.0.102")) {
+                log(Log.INFO,LOG_TAG,"Mini-window guard skipped for unsupported build "+build);return;
+            }
+            Class<?> transitions=Class.forName("com.android.wm.shell.transition.Transitions",false,cl);
+            Class<?> utils=Class.forName("com.android.wm.shell.flexibletask.FlexibleTaskTransitionUtils",false,cl);
+            Method bundleMethod=null;
+            for(Method m:utils.getDeclaredMethods())if(m.getName().equals("getFlexibleTaskBundleFromChange")){bundleMethod=m;break;}
+            if(bundleMethod==null)throw new NoSuchMethodException("getFlexibleTaskBundleFromChange");
+            bundleMethod.setAccessible(true);
+            final Method getBundle=bundleMethod;
+            for(Method m:transitions.getDeclaredMethods()) {
+                if(!m.getName().equals("setupStartState")||m.getParameterCount()!=4)continue;
+                hook(m).intercept(chain->{
+                    if(miniFixEnabled())excludeUnchangedMiniWindow(chain.getArg(0),chain.getArg(1),getBundle);
+                    return chain.proceed();
+                });
+                log(Log.INFO,LOG_TAG,"Installed stable mini-window transition guard for 102");return;
+            }
+            throw new NoSuchMethodException("Transitions.setupStartState");
+        }catch(Throwable t){log(Log.WARN,LOG_TAG,"Mini-window guard unavailable",t);}
+    }
+
+    private void excludeUnchangedMiniWindow(Object info,Object startTransaction,Method getBundle) {
+        try {
+            Object tv=miniCall(info,"getType");if(!(tv instanceof Number))return;
+            int type=((Number)tv).intValue();
+            if(type!=1&&type!=2&&type!=3&&type!=4&&type!=1021)return;
+            Object raw=miniCall(info,"getChanges");if(!(raw instanceof java.util.List))return;
+            java.util.List<?> changes=(java.util.List<?>)raw;
+            if(changes.size()<2)return;
+            java.util.List<Object> excluded=new java.util.ArrayList<>();
+            for(Object change:changes) {
+                Object mv=miniCall(change,"getMode"), flags=miniCall(change,"getFlags");
+                if(!(mv instanceof Number)||((Number)mv).intValue()!=6)continue;
+                if(!(flags instanceof Number)||((Number)flags).intValue()!=0)continue;
+                Object start=miniCall(change,"getStartAbsBounds"), end=miniCall(change,"getEndAbsBounds");
+                if(start==null||!start.equals(end))continue;
+                if(!java.util.Objects.equals(miniCall(change,"getStartRotation"),miniCall(change,"getEndRotation")))continue;
+                if(!java.util.Objects.equals(miniCall(change,"getStartDisplayId"),miniCall(change,"getEndDisplayId")))continue;
+                Object bundle=getBundle.invoke(null,change);if(bundle==null)continue;
+                Object scenario=miniCall(bundle,"getInt","flexible_task_scenario");
+                Object scale=miniCall(bundle,"getFloat","flexible_task_scale");
+                Object miniScale=miniCall(bundle,"getFloat","key_flexible_mini_task_scale");
+                Object ownAnim=miniCall(bundle,"getBoolean","flexible_task_animation");
+                Object isNew=miniCall(bundle,"getBoolean","key_new_flexible_task");
+                if(!(scenario instanceof Number)||((Number)scenario).intValue()!=1)continue;
+                if(!Boolean.TRUE.equals(isNew)||Boolean.TRUE.equals(ownAnim))continue;
+                if(!(scale instanceof Number)||!(miniScale instanceof Number))continue;
+                float s=((Number)scale).floatValue(),ms=((Number)miniScale).floatValue();
+                if(!(s>0f&&s<0.5f)||Math.abs(s-ms)>0.001f)continue;
+                if(miniCall(change,"getTaskInfo")==null)continue;
+                Object leash=miniCall(change,"getLeash");
+                Object offset=miniCall(change,"getEndRelOffset");
+                Object ox=getObjectField(offset,"x"),oy=getObjectField(offset,"y");
+                if(leash==null||!(ox instanceof Number)||!(oy instanceof Number))continue;
+                if(miniCall(startTransaction,"setMatrix",leash,s,0f,0f,s)==null)continue;
+                if(miniCall(startTransaction,"setPosition",leash,((Number)ox).floatValue(),((Number)oy).floatValue())==null)continue;
+                Object task=miniCall(change,"getTaskInfo");
+                Object config=getObjectField(task,"configuration");
+                Object windowConfig=getObjectField(config,"windowConfiguration");
+                Object logicalBounds=miniCall(windowConfig,"getBounds");
+                Object bw=miniCall(logicalBounds,"width"),bh=miniCall(logicalBounds,"height");
+                if(bw instanceof Number&&bh instanceof Number&&((Number)bw).intValue()>0&&((Number)bh).intValue()>0)
+                    miniCall(startTransaction,"setWindowCrop",leash,((Number)bw).intValue(),((Number)bh).intValue());
+                excluded.add(change);
+            }
+            if(excluded.isEmpty()||excluded.size()==changes.size())return;
+            // The unchanged overlay remains in its existing hierarchy. Do not offer it
+            // as a fullscreen remote-animation target for an unrelated transition.
+            changes.removeAll(excluded);
+            if(miniFixLogs.incrementAndGet()<=100)
+                android.util.Log.i("AvrFlexFix","Preserved transform and excluded "+excluded.size()+" unchanged mini-window target(s), transition="+type+" changes="+excluded);
+        }catch(Throwable t){
+            if(miniFixLogs.incrementAndGet()<=5)log(Log.WARN,LOG_TAG,"Mini-window transition check failed",t);
+        }
+    }
+
 }

@@ -8,6 +8,23 @@
 - **Material You 莫奈动态取色设置界面**：自动跟随壁纸取色与深浅色模式；基于 `libxposed:service:102.0.0` 通过 `RemotePreferences` 实时同步配置，无需重启；右上角提供快捷菜单（重启系统界面 / 重启手机）。
 
 ## 使用方式
-1. 在刷入 `AVR_PortFix` 时按 **音量+** 选择自动安装，或直接从 Releases 单独安装 `AvrOosTweaks-v2.0.0.apk`。
+1. 在刷入 `AVR_PortFix` 时按 **音量+** 选择自动安装，或直接从 Releases 单独安装 `AvrOosTweaks-v2.1.0.apk`。
 2. 打开 **LSPosed 管理器（API 102+）→ 模块**，启用「AVR OOS 增强」（默认作用域已声明 `com.android.systemui`），重启一次系统界面即可。
 3. 在 LSPosed 模块列表中点击本模块即可进入设置界面；不想要时在系统应用管理中直接卸载即可。
+
+### 102 迷你小窗
+
+v2.1.0 增加迷你小窗闪放大修复，默认开启，只在 17.0.0.102 安装相应 hook。只有静止、无旋转/显示屏变化、无自身动画、缩放等于迷你比例的 CHANGE 任务才会处理。主动展开、收起及尺寸变化不属于该条件。配置未连接框架时此开关不可操作，避免写入无效的本地配置。
+
+已通过同机“开—关—开”录像对照及再次开启后的生效日志。横竖屏、小窗拖动的自动化测试未完整通过，不据此承诺全部场景兼容。
+
+### 从当前源码构建
+
+build.py 只构建现有源码，不生成覆盖源码、不安装 APK、不重启系统界面。需要 JDK 21、Python 3、aapt2、framework-res.apk、R8、apksig，以及 libxposed API/service/interface 102.0.0 的 classes.jar。stubs 仅供编译，不进入 APK。沿用原 AVR 签名才能覆盖安装，密钥不随源码交付。
+
+```powershell
+python lsp_module/build.py --tools-dir E:/AGY_Cache/tools --jdk E:/Java/jdk-21 --keystore E:/AGY_Cache/tools/avr_debug.jks --work-dir E:/CodexData/RuntimeCache/avr_oos_tweaks --out AvrOosTweaks-v2.1.0.apk
+python scripts/build_zip.py
+```
+
+自动化打开设置页应包含 android.intent.action.MAIN 和 de.robv.android.xposed.category.MODULE_SETTINGS，并在修改配置前确认“模块已激活”。

@@ -1,5 +1,12 @@
 # XT2611-1 (moto edge 70 Max / Y70 新一代) 移植 OxygenOS 17 综合修复模块
 
+## v1.3.2：102 迷你小窗闪放大修复
+
+内置 AVR OOS 增强 v2.1.0（Modern Xposed API 102）。在 17.0.0.102 上，修复迷你小窗被无关的应用启动和最近任务动画纳入目标后瞬间放大的问题：保留原缩放、位置和裁剪，并排除静止迷你任务的无关动画目标。开关位于 LSPosed → AVR OOS 增强 →「修复切换应用时小窗闪放大」，默认开启、即时生效。
+
+修复仅针对 102；不修改系统 APK 或 system_server。203 的相关变更条件与本次复现不完全相符，此版为针对 102 的独立修复，并非直接移植 203。下载 [v1.3.2 Release](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.2)。应用切换和最近任务已完成同机开关对照验证；横屏、拖动及长期稳定性尚未完整验证。
+
+
 适用于 Motorola XT2611-1 (`avr`) 移植 OxygenOS 17 的开源综合修复模块与 Material Design 3 动态取色 WebUI 控制台。
 
 ## 适用环境
@@ -10,9 +17,9 @@
 
 ## 下载文件位置（GitHub Releases）
 
-成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.1)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.1)** 页面中：
+成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.2)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.2)** 页面中：
 
-1. **[AVR_PortFix-v1.3.1.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.1/AVR_PortFix-v1.3.1.zip)**
+1. **[AVR_PortFix-v1.3.2.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.2/AVR_PortFix-v1.3.2.zip)**
    综合核心修复模块，内置 20 项移植修复（含 9 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
 2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.0/MotCamera5-patched-signed.apk)**
    补丁版摩托原厂相机（位于本仓库 **Releases → v1.3.0 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
@@ -20,7 +27,7 @@
 ## 安装步骤
 
 1. **刷入模块**
-   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.3.0.zip` 并重启。
+   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.3.2.zip` 并重启。
    - **WebUI 说明**：KSU / KSU Next / APatch 在模块列表点击「打开」即可进入 MD3 控制台；Magisk 用户默认全功能生效，如需图形化开关可额外安装 KsuWebUI 独立版打开。
 2. **安装补丁相机（恢复多帧算法）**
    - 前往本仓库 [Releases (v1.3.0)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.0) 下载 `MotCamera5-patched-signed.apk`。

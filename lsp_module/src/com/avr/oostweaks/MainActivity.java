@@ -29,6 +29,7 @@ import io.github.libxposed.service.XposedServiceHelper;
 
 public class MainActivity extends Activity {
     public static final String PREF_NAME = "avr_oos_tweaks";
+    public static final String KEY_MINI_FIX = "mini_window_fix";
     public static final String KEY_USB_AUTO_POPUP = "usb_auto_popup";
     public static final String KEY_CHARGE_WATTAGE = "charge_wattage_enable";
     public static final String KEY_CHARGE_SIZE = "charge_wattage_size";
@@ -40,6 +41,7 @@ public class MainActivity extends Activity {
     private LinearLayout statusCard;
     private TextView statusTitle;
     private TextView statusDesc;
+    private Switch miniSwitch;
     private Switch usbSwitch;
     private Switch chgSwitch;
     private LinearLayout sizeContainer;
@@ -178,6 +180,20 @@ public class MainActivity extends Activity {
         usbSwitch = usbHolder[0];
         root.addView(usbCard, cardLp(8, 18));
 
+        root.addView(makeSectionLabel("迷你小窗", accent));
+        LinearLayout miniCard = makeCard(cardColor, 22);
+        Switch[] miniHolder = new Switch[1];
+        miniCard.addView(makeSwitchRow(
+                "修复切换应用时小窗闪放大",
+                "切换应用、进入多任务时保持迷你小窗的大小与位置；仅适用于 102 系统",
+                prefs.getBoolean(KEY_MINI_FIX, true),
+                textPrimary, textSecondary, accent, isDark, miniHolder,
+                checked -> { if (!updatingUi && prefs != null) prefs.edit().putBoolean(KEY_MINI_FIX, checked).apply(); }
+        ));
+        miniSwitch = miniHolder[0];
+        miniSwitch.setEnabled(false);
+        root.addView(miniCard, cardLp(8, 18));
+
         root.addView(makeSectionLabel("锁屏充电动画", accent));
         LinearLayout chgCard = makeCard(cardColor, 22);
         sizeContainer = new LinearLayout(this);
@@ -265,7 +281,7 @@ public class MainActivity extends Activity {
         root.addView(chgCard, cardLp(8, 22));
 
         TextView footer = new TextView(this);
-        footer.setText("v2.0.0 · Modern Xposed API 102 · 仅作用于系统界面");
+        footer.setText("v2.1.0 · Modern Xposed API 102 · 仅作用于系统界面");
         footer.setTextColor(textSecondary);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         footer.setGravity(Gravity.CENTER);
@@ -289,7 +305,7 @@ public class MainActivity extends Activity {
                             + " (API " + service.getApiVersion() + ")";
                     runOnUiThread(() -> {
                         if (rp != null) prefs = rp;
-                        applyActiveState(true, fwInfo);
+                        applyActiveState(rp != null, fwInfo);
                         syncUiFromPrefs();
                     });
                 }
@@ -303,6 +319,7 @@ public class MainActivity extends Activity {
     }
 
     private void applyActiveState(boolean active, String fwInfo) {
+        if (miniSwitch != null) miniSwitch.setEnabled(active);
         int statusBg = active ? (isDark ? 0xFF162D22 : 0xFFE6F6EC) : (isDark ? 0xFF332615 : 0xFFFFF3DF);
         int statusFg = active ? (isDark ? 0xFF6EE7A8 : 0xFF137333) : (isDark ? 0xFFFFC971 : 0xFFB06000);
         GradientDrawable bg = new GradientDrawable();
@@ -320,6 +337,7 @@ public class MainActivity extends Activity {
         if (prefs == null) return;
         updatingUi = true;
         try {
+            if (miniSwitch != null) miniSwitch.setChecked(prefs.getBoolean(KEY_MINI_FIX, true));
             if (usbSwitch != null) usbSwitch.setChecked(prefs.getBoolean(KEY_USB_AUTO_POPUP, true));
             boolean chgOn = prefs.getBoolean(KEY_CHARGE_WATTAGE, true);
             if (chgSwitch != null) chgSwitch.setChecked(chgOn);
@@ -406,7 +424,7 @@ public class MainActivity extends Activity {
         row.addView(sw);
         if (outSwitch != null && outSwitch.length > 0) outSwitch[0] = sw;
 
-        row.setOnClickListener(v -> sw.setChecked(!sw.isChecked()));
+        row.setOnClickListener(v -> { if (sw.isEnabled()) sw.setChecked(!sw.isChecked()); });
         return row;
     }
 
