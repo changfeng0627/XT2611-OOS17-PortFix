@@ -89,6 +89,40 @@ if [ ! -e /data/format_unclear/font/OplusOSUI-Regular.ttf ] || [ ! -e /data/form
   restorecon -RF /data/format_unclear 2>/dev/null
 fi
 
+# 8) /my_stock/del-app 原生库目录自愈（修复 /data/preapps-lib 缺失导致自带文档/便签/录音/识图/翻译加载 .so 闪退）
+DELAPP_DIR=/system/my_stock/del-app
+[ -d "$DELAPP_DIR" ] || DELAPP_DIR=/my_stock/del-app
+if [ -d "$DELAPP_DIR" ]; then
+  mkdir -p /data/preapps-lib 2>/dev/null
+  chown system:system /data/preapps-lib 2>/dev/null
+  chmod 0755 /data/preapps-lib 2>/dev/null
+  PREAPPS_CUR=""
+  for APK in "$DELAPP_DIR"/*/*.apk; do
+    [ -f "$APK" ] || continue
+    PREAPPS_CUR="${PREAPPS_CUR}$(stat -c '%n:%s:%Y' "$APK" 2>/dev/null);"
+  done
+  PREAPPS_OLD=$(cat /data/preapps-lib/.avr_stamp 2>/dev/null)
+  if [ "$PREAPPS_CUR" != "$PREAPPS_OLD" ] || [ ! -f /data/preapps-lib/OplusDocumentsReader/lib/arm64/libefont.so ]; then
+    for APK in "$DELAPP_DIR"/*/*.apk; do
+      [ -f "$APK" ] || continue
+      APP=${APK%/*}
+      APP=${APP##*/}
+      if /system/bin/unzip -l "$APK" 2>/dev/null | grep -q 'lib/arm64-v8a/.*\.so$'; then
+        DST="/data/preapps-lib/$APP/lib/arm64"
+        mkdir -p "$DST" 2>/dev/null
+        rm -f "$DST"/*.so 2>/dev/null
+        /system/bin/unzip -oj "$APK" "lib/arm64-v8a/*.so" -d "$DST" >/dev/null 2>&1
+        chown -R system:system "/data/preapps-lib/$APP" 2>/dev/null
+        chmod 0755 "/data/preapps-lib/$APP" "/data/preapps-lib/$APP/lib" "$DST" 2>/dev/null
+        chmod 0644 "$DST"/*.so 2>/dev/null
+      fi
+    done
+    printf '%s' "$PREAPPS_CUR" > /data/preapps-lib/.avr_stamp 2>/dev/null
+    chmod 0644 /data/preapps-lib/.avr_stamp 2>/dev/null
+    restorecon -RF /data/preapps-lib 2>/dev/null
+  fi
+fi
+
 # === 用户可调开关 ===
 if [ "$AUDIO_NOFAST_FIX" = "1" ]; then
   bind_file "$MODDIR/audio_policy_configuration_nofast.xml" /vendor/etc/audio_policy_configuration.xml u:object_r:vendor_configs_file:s0
