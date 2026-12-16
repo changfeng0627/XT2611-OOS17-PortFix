@@ -29,6 +29,8 @@ public class OosTweaksHook extends XposedModule {
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (p, key) -> {
         if (key == null || MainActivity.KEY_MINI_FIX.equals(key))
             android.util.Log.i("AvrFlexFix", "Mini preference changed: " + p.getBoolean(MainActivity.KEY_MINI_FIX, true));
+        if (key == null || MainActivity.KEY_PANORAMIC_AOD.equals(key))
+            android.util.Log.i("AvrPanoramicAod", "Panoramic AOD preference changed: " + p.getBoolean(MainActivity.KEY_PANORAMIC_AOD, true));
     };
     private ClassLoader uiClassLoader;
 
@@ -92,9 +94,10 @@ public class OosTweaksHook extends XposedModule {
         ClassLoader cl = param.getClassLoader();
         uiClassLoader = cl;
         hookStableMiniWindowFix(cl);
+        hookPanoramicAod(cl);
         hookChargeViews(cl);
         hookUsbAutoDialog(cl);
-        log(Log.INFO, LOG_TAG, "v2.1.0 (API 102) Loaded in SystemUI");
+        log(Log.INFO, LOG_TAG, "v2.2.0 (API 102) Loaded in SystemUI");
     }
 
     @Override
@@ -112,9 +115,10 @@ public class OosTweaksHook extends XposedModule {
         if(!(saved instanceof ClassLoader))return;
         ClassLoader cl=(ClassLoader)saved;uiClassLoader=cl;
         hookStableMiniWindowFix(cl);
+        hookPanoramicAod(cl);
         hookChargeViews(cl);
         hookUsbAutoDialog(cl);
-        android.util.Log.i("AvrFlexFix", "v2.1.0 hot reload completed");
+        android.util.Log.i("AvrFlexFix", "v2.2.0 hot reload completed");
     }
 
     private void hookUsbAutoDialog(ClassLoader cl) {
@@ -555,6 +559,73 @@ public class OosTweaksHook extends XposedModule {
                 android.util.Log.i("AvrFlexFix","Preserved transform and excluded "+excluded.size()+" unchanged mini-window target(s), transition="+type+" changes="+excluded);
         }catch(Throwable t){
             if(miniFixLogs.incrementAndGet()<=5)log(Log.WARN,LOG_TAG,"Mini-window transition check failed",t);
+        }
+    }
+
+    private boolean isPanoramicAodEnabled() {
+        try {
+            SharedPreferences p = prefs();
+            return p == null || p.getBoolean(MainActivity.KEY_PANORAMIC_AOD, true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    private void hookPanoramicAod(ClassLoader cl) {
+        try {
+            Class<?> stc = findClass(cl, "com.oplus.systemui.aod.display.SmoothTransitionController");
+            if (stc == null) return;
+            Method getFeat = findMethod(stc, "getDisplayPanelFeature", int.class, int[].class);
+            if (getFeat != null) {
+                hook(getFeat).intercept(chain -> {
+                    Object res = chain.proceed();
+                    try {
+                        if (!isPanoramicAodEnabled()) return res;
+                        Object arg0 = chain.getArg(0);
+                        if (arg0 instanceof Integer && ((Integer) arg0).intValue() == 217) {
+                            boolean hasReal = (res instanceof int[]) && ((int[]) res).length > 0 && ((int[]) res)[0] > 0;
+                            if (!hasReal) {
+                                Object arg1 = chain.getArg(1);
+                                int[] out = (arg1 instanceof int[] && ((int[]) arg1).length > 0) ? (int[]) arg1 : new int[1];
+                                out[0] = 0x0E; // bit1=SmoothTransition | bit2=Panoramic | bit3=PanoramicAllDay (bit0=0 -> gotoDozeWithOff=true)
+                                android.util.Log.i("AvrPanoramicAod", "Spoofed displayPanelFeature(217) -> [14]");
+                                return out;
+                            }
+                        }
+                    } catch (Throwable t) {
+                        log(Log.WARN, LOG_TAG, "hookPanoramicAod intercept error", t);
+                    }
+                    return res;
+                });
+            }
+            // When user disables the switch and restarts SystemUI, bypass OOS's "already ON, skip" guard
+            // so oplus_keyguard_panoramic_aod_support & all_day_support cleanly reset back to 0.
+            Method setSupport = findMethod(stc, "setPanoramicStatusForApplication", boolean.class);
+            if (setSupport != null) {
+                final Class<?> proxyCls = findClass(cl, "com.oplusos.systemui.common.settingsvalue.AbsSettingsValueProxy");
+                final Method setSecure = proxyCls != null
+                        ? findMethod(proxyCls, "setSecureIntValueWithResult", Context.class, String.class, int.class)
+                        : null;
+                hook(setSupport).intercept(chain -> {
+                    try {
+                        if (!isPanoramicAodEnabled() && Boolean.FALSE.equals(chain.getArg(0)) && setSecure != null) {
+                            Object ctx = getObjectField(chain.getThisObject(), "mContext");
+                            if (ctx instanceof Context) {
+                                setSecure.invoke(null, ctx, "oplus_keyguard_panoramic_aod_support", 0);
+                                setSecure.invoke(null, ctx, "oplus_keyguard_panoramic_aod_all_day_support", 0);
+                                android.util.Log.i("AvrPanoramicAod", "Reset panoramic AOD support flags to 0 (switch disabled)");
+                                return null;
+                            }
+                        }
+                    } catch (Throwable t) {
+                        log(Log.WARN, LOG_TAG, "panoramic AOD reset hook error", t);
+                    }
+                    return chain.proceed();
+                });
+            }
+            log(Log.INFO, LOG_TAG, "Installed Panoramic AOD hook");
+        } catch (Throwable t) {
+            log(Log.WARN, LOG_TAG, "hookPanoramicAod failed", t);
         }
     }
 

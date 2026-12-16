@@ -30,6 +30,7 @@ import io.github.libxposed.service.XposedServiceHelper;
 public class MainActivity extends Activity {
     public static final String PREF_NAME = "avr_oos_tweaks";
     public static final String KEY_MINI_FIX = "mini_window_fix";
+    public static final String KEY_PANORAMIC_AOD = "panoramic_aod_enable";
     public static final String KEY_USB_AUTO_POPUP = "usb_auto_popup";
     public static final String KEY_CHARGE_WATTAGE = "charge_wattage_enable";
     public static final String KEY_CHARGE_SIZE = "charge_wattage_size";
@@ -42,6 +43,7 @@ public class MainActivity extends Activity {
     private TextView statusTitle;
     private TextView statusDesc;
     private Switch miniSwitch;
+    private Switch panoramicSwitch;
     private Switch usbSwitch;
     private Switch chgSwitch;
     private LinearLayout sizeContainer;
@@ -194,6 +196,20 @@ public class MainActivity extends Activity {
         miniSwitch.setEnabled(false);
         root.addView(miniCard, cardLp(8, 18));
 
+        root.addView(makeSectionLabel("息屏显示", accent));
+        LinearLayout aodCard = makeCard(cardColor, 22);
+        Switch[] aodHolder = new Switch[1];
+        aodCard.addView(makeSwitchRow(
+                "解锁全景息屏",
+                "补齐欧加私有屏幕能力查询，恢复系统「息屏 → 全景息屏」入口（切换后需点右上角重启系统界面生效；建议配合智能显示）",
+                prefs.getBoolean(KEY_PANORAMIC_AOD, true),
+                textPrimary, textSecondary, accent, isDark, aodHolder,
+                checked -> { if (!updatingUi && prefs != null) prefs.edit().putBoolean(KEY_PANORAMIC_AOD, checked).apply(); }
+        ));
+        panoramicSwitch = aodHolder[0];
+        panoramicSwitch.setEnabled(false);
+        root.addView(aodCard, cardLp(8, 18));
+
         root.addView(makeSectionLabel("锁屏充电动画", accent));
         LinearLayout chgCard = makeCard(cardColor, 22);
         sizeContainer = new LinearLayout(this);
@@ -281,7 +297,7 @@ public class MainActivity extends Activity {
         root.addView(chgCard, cardLp(8, 22));
 
         TextView footer = new TextView(this);
-        footer.setText("v2.1.0 · Modern Xposed API 102 · 仅作用于系统界面");
+        footer.setText("v2.2.0 · Modern Xposed API 102 · 仅作用于系统界面");
         footer.setTextColor(textSecondary);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         footer.setGravity(Gravity.CENTER);
@@ -320,6 +336,7 @@ public class MainActivity extends Activity {
 
     private void applyActiveState(boolean active, String fwInfo) {
         if (miniSwitch != null) miniSwitch.setEnabled(active);
+        if (panoramicSwitch != null) panoramicSwitch.setEnabled(active);
         int statusBg = active ? (isDark ? 0xFF162D22 : 0xFFE6F6EC) : (isDark ? 0xFF332615 : 0xFFFFF3DF);
         int statusFg = active ? (isDark ? 0xFF6EE7A8 : 0xFF137333) : (isDark ? 0xFFFFC971 : 0xFFB06000);
         GradientDrawable bg = new GradientDrawable();
@@ -338,6 +355,7 @@ public class MainActivity extends Activity {
         updatingUi = true;
         try {
             if (miniSwitch != null) miniSwitch.setChecked(prefs.getBoolean(KEY_MINI_FIX, true));
+            if (panoramicSwitch != null) panoramicSwitch.setChecked(prefs.getBoolean(KEY_PANORAMIC_AOD, true));
             if (usbSwitch != null) usbSwitch.setChecked(prefs.getBoolean(KEY_USB_AUTO_POPUP, true));
             boolean chgOn = prefs.getBoolean(KEY_CHARGE_WATTAGE, true);
             if (chgSwitch != null) chgSwitch.setChecked(chgOn);

@@ -1,5 +1,9 @@
 # XT2611-1 (moto edge 70 Max / Y70 新一代) 移植 OxygenOS 17 综合修复模块
 
+## v1.3.4：内置 `AVR OOS 增强 v2.2.0` 解锁全景息屏
+
+内置 `AvrOosTweaks v2.2.0`（Modern Xposed API 102）新增独立开关**「解锁全景息屏」**（默认开启）：在 `SystemUI` 的 `SmoothTransitionController.getDisplayPanelFeature(217, ...)` 补齐欧加私有屏幕能力位（`0x0E`），恢复系统「设置 → 壁纸与个性化 → 息屏 → 全景息屏」入口，并在关闭开关重启系统界面时自动将 `oplus_keyguard_panoramic_aod_support` / `all_day_support` 复位回 `0`（因 XT2611-1 无真 1Hz LTPO，建议配合智能显示）。下载 [v1.3.4 Release](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.4)。
+
 ## v1.3.3：修复自带文档打开 DOCX / PDF / 表格闪退（`/data/preapps-lib` 原生库自愈）
 
 在 `post-fs-data.sh` 新增 `/my_stock/del-app/*` 原生库自愈逻辑：开机自动预建 `/data/preapps-lib/`、提取全部含 `arm64-v8a` 原生库的可卸载自带应用 `.so` 至 `/data/preapps-lib/<App>/lib/arm64/` 并恢复官方 `apk_data_file` SELinux 标签（配合全局戳缓存，日常重启仅耗时 ~64 ms）。彻底修复自带文档（`OplusDocumentsReader`）打开 Word/PDF/Excel 因找不到 `libefont.so`、`libjniPdfium.so` 闪退，并一并补齐便签、录音、识图、翻译等全部 `/my_stock/del-app/` 应用缺失的原生库。下载 [v1.3.3 Release](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.3)。
@@ -21,9 +25,9 @@
 
 ## 下载文件位置（GitHub Releases）
 
-成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.3)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.3)** 页面中：
+成品刷机包与补丁版摩托相机 APK（约 338 MB）均托管在本仓库的 **[Releases (v1.3.4)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.4)** 页面中：
 
-1. **[AVR_PortFix-v1.3.3.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.3/AVR_PortFix-v1.3.3.zip)**
+1. **[AVR_PortFix-v1.3.4.zip](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.4/AVR_PortFix-v1.3.4.zip)**
    综合核心修复模块，内置 21 项移植修复（含 10 项常驻底层修复 + 11 项 WebUI 可调开关）与 Material Design 3 动态取色实时巡检控制台，免刷额外修改版 `system.img`。
 2. **[MotCamera5-patched-signed.apk](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/download/v1.3.0/MotCamera5-patched-signed.apk)**
    补丁版摩托原厂相机（位于本仓库 **Releases → v1.3.0 → Assets**），配合模块自动注入原厂离线后处理引擎，恢复暗光多帧降噪与 HDR 算法。
@@ -31,7 +35,7 @@
 ## 安装步骤
 
 1. **刷入模块**
-   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.3.3.zip` 并重启。
+   - 在 KernelSU / KernelSU Next / APatch / Magisk 中直接刷入 `AVR_PortFix-v1.3.4.zip` 并重启。
    - **WebUI 说明**：KSU / KSU Next / APatch 在模块列表点击「打开」即可进入 MD3 控制台；Magisk 用户默认全功能生效，如需图形化开关可额外安装 KsuWebUI 独立版打开。
 2. **安装补丁相机（恢复多帧算法）**
    - 前往本仓库 [Releases (v1.3.0)](https://github.com/changfeng0627/XT2611-OOS17-PortFix/releases/tag/v1.3.0) 下载 `MotCamera5-patched-signed.apk`。
@@ -97,6 +101,8 @@ python scripts/build_zip.py
 
 ## 更新日志
 
+- **v1.3.4**
+  - **内置 LSPosed 模块 `AvrOosTweaks` 升级至 v2.2.0（解锁全景息屏）**：新增独立开关「解锁全景息屏」（默认开启），在 `SmoothTransitionController.getDisplayPanelFeature(217, ...)` 补齐欧加私有屏幕能力位（`0x0E`）恢复系统全景息屏入口，并在关闭开关重启系统界面时自动复位 `oplus_keyguard_panoramic_aod_support` 与 `all_day_support` 为 `0`；完整保留 v2.1.0 全部功能与热重载支持。
 - **v1.3.3**
   - **修复自带文档打开 DOCX / PDF / 表格闪退（`/data/preapps-lib` 原生库自愈）**：在 `post-fs-data.sh` 新增第 8 项开机自愈逻辑，自动创建 `/data/preapps-lib/`、提取全部 `/my_stock/del-app/*` 含 `arm64-v8a` `.so` 的 9 个自带应用（共 120 个 `.so`）并恢复官方 `u:object_r:apk_data_file:s0` SELinux 标签；支持 `.avr_stamp` 缓存加速（冷运行 ~1 秒、日常重启 ~64 ms），彻底修复文档（`libefont.so` / `libjniPdfium.so`）、便签、录音、识图、翻译的 `UnsatisfiedLinkError` 闪退。
   - **完整继承 v1.3.2 全部改动**：保留 `AvrOosTweaks v2.1.0`（Modern Xposed API 102，含 102 迷你小窗闪放大修复与热重载支持）及 `lsp_module` 独立构建脚本与 stubs。

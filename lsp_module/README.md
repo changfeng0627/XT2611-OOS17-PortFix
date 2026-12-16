@@ -3,12 +3,13 @@
 面向 Motorola XT2611-1 移植 OxygenOS 17 的开源轻量级 **Modern Xposed API 102** 系统界面扩展模块（仅 ~45 KB，不触碰 `system_server` 与开机链路，支持 `autoHotReload`，可随时作为普通应用独立卸载）。
 
 ## 功能特性
+- **解锁全景息屏**：补齐 `SmoothTransitionController.getDisplayPanelFeature(217, ...)` 在摩托底层缺失欧加私有 HAL 时的能力位（`0x0E`），恢复系统「息屏 → 全景息屏」入口；关闭开关并重启系统界面时自动绕过 OOS 保留判断，将 `oplus_keyguard_panoramic_aod_support` 与 `all_day_support` 干净复位回 `0`（因 XT2611-1 屏无真 1Hz LTPO，建议配合智能显示使用）。
 - **连接电脑自动弹出「USB 用于」**：精准绕过氧OS 海外版 `UsbService.showUsbDialog` 的 `isExpRegion()` 区域屏蔽，保留原有防重复弹窗与安全校验。
 - **锁屏充电显示实际协议与功率**：对标 XT2611-1 最高 90W 有线 TurboPower / PD（纯有线），实时读取系统协商电压电流，在锁屏充电动画中显示真实充电协议（`TurboPower PPS` / `TurboPower` / `PPS` / `USB PD` / `DCP` / `USB`）与瓦数，支持「标准 / 偏大 / 大号」三档字号。
 - **Material You 莫奈动态取色设置界面**：自动跟随壁纸取色与深浅色模式；基于 `libxposed:service:102.0.0` 通过 `RemotePreferences` 实时同步配置，无需重启；右上角提供快捷菜单（重启系统界面 / 重启手机）。
 
 ## 使用方式
-1. 在刷入 `AVR_PortFix` 时按 **音量+** 选择自动安装，或直接从 Releases 单独安装 `AvrOosTweaks-v2.1.0.apk`。
+1. 在刷入 `AVR_PortFix` 时按 **音量+** 选择自动安装，或直接从 Releases 单独安装 `AvrOosTweaks-v2.2.0.apk`。
 2. 打开 **LSPosed 管理器（API 102+）→ 模块**，启用「AVR OOS 增强」（默认作用域已声明 `com.android.systemui`），重启一次系统界面即可。
 3. 在 LSPosed 模块列表中点击本模块即可进入设置界面；不想要时在系统应用管理中直接卸载即可。
 
